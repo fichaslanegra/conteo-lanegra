@@ -49,6 +49,7 @@
   .stepper input { width: 62px; height: 42px; border-radius: 12px; border: 2px solid #3a3a44; background: #0d0d11; color: #fff; font-size: 18px; font-weight: 800; text-align: center; }
   .btn-com { margin-top: 10px; background: none; border: 1.5px dashed #3a3a44; color: #a89c8c; border-radius: 10px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
   .btn-com.con { border-style: solid; border-color: #ffd75e; color: #ffd75e; }
+  .btn-com.urge-on { border-style: solid; border-color: #ffd75e; background: #ffd75e; color: #111; font-weight: 900; animation: pulso 1s ease infinite; }
   .com-in { display: none; width: 100%; margin-top: 8px; background: #0d0d11; border: 1.5px solid #3a3a44; border-radius: 10px; color: #fff; padding: 10px; font-size: 14.5px; font-family: inherit; }
   .com-in.on { display: block; }
   #btn-enviar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; width: min(600px, calc(100% - 24px)); padding: 17px; border: none; border-radius: 16px; background: linear-gradient(90deg,#f7941d,#e8590c); color: #fff; font-size: 18px; font-weight: 900; cursor: pointer; box-shadow: 0 8px 30px #000a; display: none; z-index: 40; }
@@ -149,6 +150,13 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 const FRESCOS = ['AGUACATE','CEBOLLA BLANCA','CEBOLLA MORADA','CHILE VERDE','JITOMATE','LECHUGA','LIMÓN','NARANJA','PAPA','PEPINO (BARRA)','PEPINO (COCINA)','PIÑA','ZANAHORIA','CILANTRO'];
 let SUC = null, ROL = null, PRODS = [], ESTADO = {};
+const QS = new URLSearchParams(location.search).get('s');
+if (QS === 'cerveceria' || QS === 'live') {
+  SUC = QS === 'live' ? 'Live' : 'Cervecería';
+  document.querySelector('#opts-suc').style.display = 'none';
+  document.querySelectorAll('.paso-t')[0].textContent = (SUC === 'Live' ? '🎤 SUCURSAL: LIVE — SAN JUAN' : '🍺 SUCURSAL: CERVECERÍA — PLAZA SCALIER');
+  document.querySelector('header.hero p').textContent = 'Escribe cuánto HAY de cada producto';
+}
 
 function lunesDe(d) { const x = new Date(d); const dow = (x.getDay() + 6) % 7; x.setDate(x.getDate() - dow); x.setHours(0,0,0,0); return x; }
 function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
@@ -196,6 +204,7 @@ function pintar() {
     const inp = $('hay-' + p.id);
     if (st.hay !== undefined && st.hay !== null) inp.value = st.hay;
     if (st.com) { $('com-' + p.id).value = st.com; $('com-' + p.id).classList.add('on'); $('bc-' + p.id).classList.add('con'); $('bc-' + p.id).textContent = '💬 ' + st.com; }
+    if (st.urge) { $('bu-' + p.id).classList.add('urge-on'); $('bu-' + p.id).textContent = '⚠️ ¡URGE!'; }
     refrescar(p.id);
   });
   $('prog-wrap').classList.add('on');
@@ -209,7 +218,8 @@ function cardHtml(p) {
     '<div class="fila">' +
       '<span class="stepper" style="margin-left:0;"><button onclick="paso(' + p.id + ',-1)">−</button><input id="hay-' + p.id + '" type="number" inputmode="numeric" placeholder="Hay" oninput="cambio(' + p.id + ')"><button onclick="paso(' + p.id + ',1)">+</button></span>' +
     '</div>' +
-    '<button class="btn-com" id="bc-' + p.id + '" onclick="toggleCom(' + p.id + ')">💬 Comentario</button>' +
+    '<div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="btn-com" id="bc-' + p.id + '" onclick="toggleCom(' + p.id + ')">💬 Comentario</button>' +
+    '<button class="btn-com" id="bu-' + p.id + '" onclick="toggleUrge(' + p.id + ')">⚠️ URGE</button></div>' +
     '<input class="com-in" id="com-' + p.id + '" placeholder="Ej. queda medio bote, vence pronto…" oninput="cambioCom(' + p.id + ')">' +
   '</div>';
 }
@@ -234,6 +244,14 @@ function cambioCom(id) {
   ESTADO[id].com = $('com-' + id).value.trim();
   const b = $('bc-' + id);
   if (ESTADO[id].com) { b.classList.add('con'); b.textContent = '💬 ' + ESTADO[id].com; } else { b.classList.remove('con'); b.textContent = '💬 Comentario'; }
+  guardarDraft();
+}
+function toggleUrge(id) {
+  ESTADO[id] = ESTADO[id] || {};
+  ESTADO[id].urge = !ESTADO[id].urge;
+  const b = $('bu-' + id);
+  b.classList.toggle('urge-on', !!ESTADO[id].urge);
+  b.textContent = ESTADO[id].urge ? '⚠️ ¡URGE!' : '⚠️ URGE';
   guardarDraft();
 }
 function toggleCom(id) { $('com-' + id).classList.toggle('on'); if ($('com-' + id).classList.contains('on')) $('com-' + id).focus(); }
@@ -277,7 +295,7 @@ $('btn-enviar').onclick = async () => {
   $('btn-enviar').textContent = 'ENVIANDO…';
   const { data: env, error } = await sb.from('conteo_envios').insert({ sucursal: SUC, rol: ROL, semana: ymd(lunesDe(new Date())) }).select().single();
   if (error) { alert('No se pudo enviar: ' + error.message); $('btn-enviar').textContent = 'ENVIAR CONTEO 🚀'; return; }
-  const items = PRODS.map(p => { const s = ESTADO[p.id] || {}; return { envio_id: env.id, producto_id: p.id, nombre: p.nombre, unidad: p.unidad, debe: debeDe(p), hay: (s.hay === undefined ? null : s.hay), comentario: s.com || null }; });
+  const items = PRODS.map(p => { const s = ESTADO[p.id] || {}; return { envio_id: env.id, producto_id: p.id, nombre: p.nombre, unidad: p.unidad, debe: debeDe(p), hay: (s.hay === undefined ? null : s.hay), comentario: s.com || null, urgente: !!s.urge }; });
   const { error: e2 } = await sb.from('conteo_items').insert(items);
   if (e2) { alert('Se guardó el envío pero fallaron los productos: ' + e2.message); return; }
   try { localStorage.removeItem(claveDraft()); } catch(e) {}
@@ -333,7 +351,7 @@ async function cargarAdmin() {
     const hora = f.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + f.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
     return '<div class="adm-card"><h3>' + (e.sucursal === 'Cervecería' ? '🍺' : '🎤') + ' ' + e.sucursal + ' — ' + e.rol.toUpperCase() + ' <span style="color:#a89c8c; font-size:12.5px;">' + hora + '</span></h3>' +
       '<table class="adm-tabla"><tr><th>PRODUCTO</th><th>DEBE</th><th>HAY</th><th>FALTAN</th></tr>' +
-      its.map(i => { const falta = i.hay === null ? '—' : Math.max(i.debe - i.hay, 0); const urg = i.hay !== null && falta > 0 && (FRESCOS.includes((i.nombre || '').toUpperCase()) || i.hay <= 1); return '<tr><td>' + i.nombre + (i.unidad ? ' <span style="color:#a89c8c;">(' + i.unidad + ')</span>' : '') + '</td><td>' + i.debe + '</td><td>' + (i.hay === null ? '—' : i.hay) + '</td><td>' + (urg ? '<span class="urge">⚠️ ' + falta + '</span>' : falta) + '</td></tr>' + (i.comentario ? '<tr><td colspan="4" class="com">💬 ' + i.comentario + '</td></tr>' : ''); }).join('') +
+      its.map(i => { const falta = i.hay === null ? '—' : Math.max(i.debe - i.hay, 0); const urg = i.urgente || (i.hay !== null && falta > 0 && (FRESCOS.includes((i.nombre || '').toUpperCase()) || i.hay <= 1)); return '<tr><td>' + i.nombre + (i.unidad ? ' <span style="color:#a89c8c;">(' + i.unidad + ')</span>' : '') + '</td><td>' + i.debe + '</td><td>' + (i.hay === null ? '—' : i.hay) + '</td><td>' + (urg ? '<span class="urge">⚠️ ' + falta + '</span>' : falta) + '</td></tr>' + (i.comentario ? '<tr><td colspan="4" class="com">💬 ' + i.comentario + '</td></tr>' : ''); }).join('') +
       '</table></div>';
   }).join('');
 }
