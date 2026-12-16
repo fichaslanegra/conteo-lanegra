@@ -244,8 +244,8 @@ function pintar() {
 function cardHtml(p) {
   return '<div class="prod" id="prod-' + p.id + '" data-nombre="' + (p.nombre || '').replace(/"/g, '') + '">' +
     '<div class="nom"><span>' + p.nombre + '</span><span style="display:flex; gap:6px; align-items:center;"><span class="contado-tag">✓ CONTADO</span><span class="uni-badge">' + (p.unidad || '') + '</span></span></div>' +
-    '<div class="fila">' +
-      '<span class="hay-lbl">Hay:</span>' +
+    '<div style="font-size:13px; font-weight:900; color:#ffd75e; letter-spacing:.8px; margin-top:10px;">✋ ¿CUÁNTO HAY?</div>' +
+    '<div class="fila" style="margin-top:6px;">' +
       '<span class="stepper" style="margin-left:0;"><button onclick="paso(' + p.id + ',-1)">−</button><input id="hay-' + p.id + '" type="number" inputmode="numeric" placeholder="0" oninput="cambio(' + p.id + ')"><button onclick="paso(' + p.id + ',1)">+</button></span>' +
       '<span class="hay-lbl">' + (p.unidad || '') + '</span>' +
     '</div>' +
@@ -291,7 +291,12 @@ function refrescar(id) {
   const st = ESTADO[id] || {};
   const card = $('prod-' + id);
   card.classList.remove('ok', 'urgente');
-  if (st.hay !== undefined && st.hay !== null) card.classList.add('ok');
+  if (st.hay !== undefined && st.hay !== null) {
+    card.classList.add('ok');
+    const p = PRODS.find(x => x.id === id);
+    const tag = card.querySelector('.contado-tag');
+    if (tag) tag.textContent = '✓ TIENES ' + st.hay + ' ' + ((p && p.unidad) || '').toUpperCase();
+  }
 }
 
 function avance() {
