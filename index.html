@@ -163,6 +163,20 @@
     <button id="np-btn">AGREGAR PRODUCTO</button>
     <p id="np-msg" style="margin-top:8px; font-size:13px; color:#5eead4;"></p>
   </div>
+  <div class="adm-card mini-form">
+    <h3>⚙️ AJUSTES DE STOCK</h3>
+    <div style="font-size:12.5px; color:#a89c8c;">Elige un producto y cambia su <b>Debe haber</b> (stock) por sucursal.</div>
+    <select id="aj-producto"></select>
+    <input id="aj-nombre" placeholder="Nombre del producto">
+    <input id="aj-unidad" placeholder="Unidad (Pieza, Kilo, Litro…)">
+    <input id="aj-seccion" placeholder="Sección (ej. Mayoreo Verdura · VERDURA)">
+    <select id="aj-area"><option value="cocina">Área: Cocina</option><option value="barra">Área: Barra</option><option value="meseros">Área: Meseros</option></select>
+    <input id="aj-dc" type="number" placeholder="Debe haber — Cervecería">
+    <input id="aj-dl" type="number" placeholder="Debe haber — Live">
+    <label style="display:flex; gap:8px; align-items:center; font-size:14px; margin:4px 0;"><input type="checkbox" id="aj-activo" style="width:20px; height:20px;"> Producto activo (desactívalo para quitarlo de las listas)</label>
+    <button id="aj-btn">💾 GUARDAR CAMBIOS</button>
+    <p id="aj-msg" style="margin-top:8px; font-size:13px; color:#5eead4;"></p>
+  </div>
 </div>
 
 <script>
@@ -337,12 +351,53 @@ $('btn-enviar').onclick = async () => {
 };
 
 /* ---------- ADMIN ---------- */
+function llenarAjustes(selId) {
+  const sel = $('aj-producto');
+  if (!sel) return;
+  const prev = selId || +sel.value || null;
+  sel.innerHTML = PRODS.map(p => '<option value="' + p.id + '">' + p.nombre + ' — ' + (p.seccion || '') + (p.activo === false ? ' (inactivo)' : '') + '</option>').join('');
+  if (prev && PRODS.some(p => p.id === prev)) { sel.value = prev; sel.dispatchEvent(new Event('change')); }
+  else if (PRODS.length) { sel.value = PRODS[0].id; sel.dispatchEvent(new Event('change')); }
+}
 let semOff = 0;
 if (new URLSearchParams(location.search).has('admin')) {
   $('vista-conteo').style.display = 'none';
   $('btn-enviar').style.display = 'none';
   $('vista-admin').style.display = '';
   cargarAdmin();
+  $('aj-producto').onchange = () => {
+    const p = PRODS.find(x => x.id === +$('aj-producto').value);
+    if (!p) return;
+    $('aj-nombre').value = p.nombre || '';
+    $('aj-unidad').value = p.unidad || '';
+    $('aj-seccion').value = p.seccion || '';
+    $('aj-area').value = p.area || 'cocina';
+    $('aj-dc').value = p.debe_cerveceria ?? 0;
+    $('aj-dl').value = p.debe_live ?? 0;
+    $('aj-activo').checked = p.activo !== false;
+    $('aj-msg').textContent = '';
+  };
+  $('aj-btn').onclick = async () => {
+    const id = +$('aj-producto').value;
+    if (!id) { $('aj-msg').textContent = 'Elige un producto.'; return; }
+    const cambios = {
+      nombre: $('aj-nombre').value.trim(),
+      unidad: $('aj-unidad').value.trim(),
+      seccion: $('aj-seccion').value.trim(),
+      area: $('aj-area').value,
+      debe_cerveceria: parseInt($('aj-dc').value || '0', 10),
+      debe_live: parseInt($('aj-dl').value || '0', 10),
+      activo: $('aj-activo').checked
+    };
+    if (!cambios.nombre || !cambios.seccion) { $('aj-msg').textContent = 'Falta nombre o sección.'; return; }
+    const { error } = await sb.from('conteo_productos').update(cambios).eq('id', id);
+    if (error) { $('aj-msg').textContent = 'Error: ' + error.message; return; }
+    const p = PRODS.find(x => x.id === id);
+    if (p) Object.assign(p, cambios);
+    $('aj-msg').textContent = '✅ Stock actualizado: ' + cambios.nombre + ' — Cervecería ' + cambios.debe_cerveceria + ' · Live ' + cambios.debe_live;
+    llenarAjustes(id);
+    cargarAdmin();
+  };
   $('sem-antes').onclick = () => { semOff--; cargarAdmin(); };
   $('sem-despues').onclick = () => { semOff++; cargarAdmin(); };
   $('np-btn').onclick = async () => {
@@ -399,6 +454,11 @@ function admComprasRender(envios, items) {
 }
 
 async function cargarAdmin() {
+  if (!PRODS.length) {
+    const { data } = await sb.from('conteo_productos').select('*').order('orden');
+    PRODS = data || [];
+    llenarAjustes();
+  }
   const ini = lunesDe(new Date()); ini.setDate(ini.getDate() + semOff * 7);
   const fin = new Date(ini); fin.setDate(fin.getDate() + 6);
   const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
