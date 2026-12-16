@@ -615,24 +615,41 @@ async function cargarAdmin() {
     items = data || [];
   }
   ADM_DATA.items = items;
+  const idsTodos = (envs || []).map(e => e.id);
+  let itemsTodos = [];
+  if (idsTodos.length) {
+    const { data } = await sb.from('conteo_items').select('*').in('envio_id', idsTodos).order('id');
+    itemsTodos = data || [];
+  }
+  const envPorId = {};
+  (envs || []).forEach(e => envPorId[e.id] = e);
+  ADM_DATA.urgentes = { 'Cervecería': [], 'Live': [] };
+  itemsTodos.filter(i => !i.producto_id && i.urgente).forEach(x => {
+    const e = envPorId[x.envio_id];
+    if (e && ADM_DATA.urgentes[e.sucursal]) ADM_DATA.urgentes[e.sucursal].push({ x, e });
+  });
   renderAlerta();
   renderUltimos();
   renderCompras();
   renderProductos();
 }
-let URG_ABIERTO = true;
-function toggleUrg() { URG_ABIERTO = !URG_ABIERTO; renderAlerta(); }
+let URG_VER = null;
+function verUrgente(su) {
+  if (URG_VER === su && ADM_SUC === su) { URG_VER = null; renderAlerta(); return; }
+  URG_VER = su;
+  if (ADM_SUC !== su) admSuc(su); else renderAlerta();
+}
 function renderAlerta() {
-  const envDe = {};
-  (ADM_DATA.envios || []).forEach(e => envDe[e.id] = e);
-  const urg = ADM_DATA.items.filter(i => !i.producto_id && i.urgente);
-  if (!urg.length) { $('adm-alerta').innerHTML = ''; return; }
-  $('adm-alerta').innerHTML = '<button class="alerta-urg" onclick="toggleUrg()"><span class="sir">🚨</span> ¡LISTA URGENTE EN ' + ADM_SUC.toUpperCase() + '! (' + urg.length + ') ' + (URG_ABIERTO ? '▾' : '▸') + '</button>' +
-    (URG_ABIERTO ? '<div class="adm-card" style="border-color:#6e1f1f; margin-top:8px;">' + urg.map(x => {
-      const e = envDe[x.envio_id] || {};
-      const hora = e.creado ? new Date(e.creado).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }) : '';
-      return '<div class="compra-row"><div style="flex:1;"><span class="nm">' + x.nombre + '</span>' + (x.comentario ? ' <span style="color:#a89c8c;">· ' + x.comentario + '</span>' : '') + '<div style="color:#a89c8c; font-size:12.5px;">' + (ROLES_NOMBRE[e.rol] || '') + (hora ? ' · ' + hora : '') + '</div></div></div>';
-    }).join('') + '</div>' : '');
+  const urg = ADM_DATA.urgentes || {};
+  const sucs = ['Cervecería', 'Live'].filter(su => (urg[su] || []).length);
+  if (!sucs.length) { $('adm-alerta').innerHTML = ''; return; }
+  if (!URG_VER || !sucs.includes(URG_VER)) URG_VER = sucs.includes(ADM_SUC) ? ADM_SUC : sucs[0];
+  $('adm-alerta').innerHTML = sucs.map(su => {
+    const lista = urg[su];
+    const abierto = URG_VER === su;
+    return '<button class="alerta-urg" onclick="verUrgente(\'' + su + '\')"><span class="sir">🚨</span> ¡LISTA URGENTE EN ' + su.toUpperCase() + '! (' + lista.length + ') ' + (abierto ? '▾' : '▸') + '</button>' +
+      (abierto ? '<div class="adm-card" style="border-color:#6e1f1f; margin-top:8px;">' + lista.map(({ x, e }) => '<div class="compra-row"><div style="flex:1;"><span class="nm">' + x.nombre + '</span>' + (x.comentario ? ' <span style="color:#a89c8c;">· ' + x.comentario + '</span>' : '') + '<div style="color:#a89c8c; font-size:12.5px;">' + (ROLES_NOMBRE[e.rol] || '') + (e.creado ? ' · ' + new Date(e.creado).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }) : '') + '</div></div></div>').join('') + '</div>' : '');
+  }).join('');
 }
 function renderUltimos() {
   const surt = surtidos();
