@@ -136,6 +136,7 @@
     <input id="np-nombre" placeholder="Nombre del producto">
     <input id="np-unidad" placeholder="Unidad (Pieza, Kilo, Litro…)">
     <input id="np-seccion" placeholder="Sección (ej. Mayoreo Verdura · VERDURA)">
+    <select id="np-area"><option value="cocina">Área: Cocina</option><option value="barra">Área: Barra</option><option value="meseros">Área: Meseros</option></select>
     <input id="np-dc" type="number" placeholder="Debe haber — Cervecería">
     <input id="np-dl" type="number" placeholder="Debe haber — Live">
     <button id="np-btn">AGREGAR PRODUCTO</button>
@@ -190,16 +191,17 @@ function debeDe(p) { return SUC === 'Cervecería' ? p.debe_cerveceria : p.debe_l
 function esFresco(p) { return FRESCOS.includes((p.nombre || '').toUpperCase()); }
 function guardarDraft() { try { localStorage.setItem(claveDraft(), JSON.stringify(ESTADO)); } catch(e) {} }
 
+function misProds() { return PRODS.filter(p => (p.area || 'cocina') === ROL); }
 function pintar() {
   const cont = $('lista');
   const grupos = {};
-  PRODS.forEach(p => { (grupos[p.seccion] = grupos[p.seccion] || []).push(p); });
+  misProds().forEach(p => { (grupos[p.seccion] = grupos[p.seccion] || []).push(p); });
   cont.innerHTML = Object.entries(grupos).map(([sec, items]) => {
     const etiqueta = sec.includes('·') ? sec.split('·')[1].trim() : sec;
     const prov = sec.includes('·') ? sec.split('·')[0].trim() : '';
     return '<div class="sec-head">' + etiqueta + '<span>' + prov + '</span></div>' + items.map(cardHtml).join('');
   }).join('');
-  PRODS.forEach(p => {
+  misProds().forEach(p => {
     const st = ESTADO[p.id] || {};
     const inp = $('hay-' + p.id);
     if (st.hay !== undefined && st.hay !== null) inp.value = st.hay;
@@ -264,8 +266,8 @@ function refrescar(id) {
 }
 
 function avance() {
-  const total = PRODS.length;
-  const n = PRODS.filter(p => { const s = ESTADO[p.id]; return s && s.hay !== undefined && s.hay !== null; }).length;
+  const total = misProds().length;
+  const n = misProds().filter(p => { const s = ESTADO[p.id]; return s && s.hay !== undefined && s.hay !== null; }).length;
   const pct = total ? Math.round(n / total * 100) : 0;
   $('prog-n').textContent = n + '/' + total;
   $('prog-pct').textContent = pct + '%';
@@ -290,12 +292,12 @@ function confeti() {
 
 $('btn-enviar').onclick = async () => {
   if (!SUC || !ROL) return;
-  const faltanSin = PRODS.filter(p => { const s = ESTADO[p.id]; return !s || s.hay === undefined || s.hay === null; });
+  const faltanSin = misProds().filter(p => { const s = ESTADO[p.id]; return !s || s.hay === undefined || s.hay === null; });
   if (faltanSin.length && !confirm('Faltan ' + faltanSin.length + ' productos sin contar. ¿Enviar de todos modos?')) return;
   $('btn-enviar').textContent = 'ENVIANDO…';
   const { data: env, error } = await sb.from('conteo_envios').insert({ sucursal: SUC, rol: ROL, semana: ymd(lunesDe(new Date())) }).select().single();
   if (error) { alert('No se pudo enviar: ' + error.message); $('btn-enviar').textContent = 'ENVIAR CONTEO 🚀'; return; }
-  const items = PRODS.map(p => { const s = ESTADO[p.id] || {}; return { envio_id: env.id, producto_id: p.id, nombre: p.nombre, unidad: p.unidad, debe: debeDe(p), hay: (s.hay === undefined ? null : s.hay), comentario: s.com || null, urgente: !!s.urge }; });
+  const items = misProds().map(p => { const s = ESTADO[p.id] || {}; return { envio_id: env.id, producto_id: p.id, nombre: p.nombre, unidad: p.unidad, debe: debeDe(p), hay: (s.hay === undefined ? null : s.hay), comentario: s.com || null, urgente: !!s.urge }; });
   const { error: e2 } = await sb.from('conteo_items').insert(items);
   if (e2) { alert('Se guardó el envío pero fallaron los productos: ' + e2.message); return; }
   try { localStorage.removeItem(claveDraft()); } catch(e) {}
@@ -320,7 +322,7 @@ if (new URLSearchParams(location.search).has('admin')) {
     if (!nombre || !seccion) { $('np-msg').textContent = 'Falta nombre o sección.'; return; }
     const { data: mx } = await sb.from('conteo_productos').select('orden').order('orden', { ascending: false }).limit(1);
     const orden = ((mx && mx[0] && mx[0].orden) || 0) + 10;
-    const { error } = await sb.from('conteo_productos').insert({ nombre, unidad, seccion, orden, debe_cerveceria: dc, debe_live: dl });
+    const { error } = await sb.from('conteo_productos').insert({ nombre, unidad, seccion, orden, debe_cerveceria: dc, debe_live: dl, area: $('np-area').value });
     $('np-msg').textContent = error ? ('Error: ' + error.message) : '✅ Producto agregado.';
     if (!error) { $('np-nombre').value = ''; $('np-unidad').value = ''; $('np-dc').value = ''; $('np-dl').value = ''; }
   };
