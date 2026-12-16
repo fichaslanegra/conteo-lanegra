@@ -84,9 +84,37 @@ const ITEMS = [
   ['VOLT BLUE', 17, 'Pieza', '']
 ];
 const KEY = 'pedido_mc_cerv_2026-12-16';
+const SB_URL = 'https://fhcpiydgsdsjvlrfvisg.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZoY3BpeWRnc2RzanZscmZ2aXNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MDU3NjUsImV4cCI6MjExMjI4MTc2NX0.XDNX4A5xUuX-vscMJTUelJYgxkQtBNk0XfZbbiqb_Fw';
+const CLAVE = 'mc_cerv_2026-12-16';
 let vals = {};
 try { vals = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { vals = {}; }
 ITEMS.forEach((it, i) => { if (vals[i] === undefined && it[3]) vals[i] = it[3]; });
+let saveTimer = null;
+async function subir() {
+  try {
+    await fetch(SB_URL + '/rest/v1/pedido_marcas', {
+      method: 'POST',
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
+      body: JSON.stringify({ clave: CLAVE, datos: vals, actualizado: new Date().toISOString() })
+    });
+  } catch (e) {}
+}
+function subirDeb() { clearTimeout(saveTimer); saveTimer = setTimeout(subir, 700); }
+async function bajar() {
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/pedido_marcas?clave=eq.' + CLAVE + '&select=datos', { headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY } });
+    const rows = await r.json();
+    if (rows && rows[0] && rows[0].datos) {
+      const rem = rows[0].datos;
+      Object.keys(rem).forEach(k => { if (vals[k] === undefined || vals[k] === '') vals[k] = rem[k]; });
+      ITEMS.forEach((it, i) => { const inp = document.getElementById('in-' + i); if (inp) inp.value = vals[i] || ''; });
+      localStorage.setItem(KEY, JSON.stringify(vals));
+      pintar();
+    }
+  } catch (e) {}
+  subir();
+}
 
 const lista = document.getElementById('lista');
 lista.innerHTML = ITEMS.map((it, i) =>
@@ -99,6 +127,7 @@ function cambio(i, v) {
   vals[i] = v;
   localStorage.setItem(KEY, JSON.stringify(vals));
   pintar();
+  subirDeb();
 }
 function pintar() {
   let n = 0;
@@ -119,6 +148,7 @@ function copiar() {
   if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => alert('Copiado ✔️'));
 }
 pintar();
+bajar();
 </script>
 </body>
 </html>
