@@ -56,7 +56,8 @@
   .fila .izq { flex: 1; min-width: 0; }
   .stepper { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; }
   .stepper button { width: 46px; height: 46px; border-radius: 13px; border: 1.5px solid #3a3a44; background: #232329; color: #ffd75e; font-size: 24px; font-weight: 900; cursor: pointer; font-family: inherit; }
-  .stepper input { width: 62px; height: 46px; text-align: center; font-size: 19px; font-weight: 800; border-radius: 13px; border: 1.5px solid #3a3a44; background: #0d0d11; color: #fff; font-family: inherit; }
+  .stepper input { width: 76px; height: 46px; text-align: center; font-size: 19px; font-weight: 800; border-radius: 13px; border: 2px solid #ffd75e; background: #1a1607; color: #fff; font-family: inherit; }
+  .stepper input:focus { outline: none; box-shadow: 0 0 0 3px #ffd75e55; background: #241c08; }
   .mini-btns { display: flex; gap: 8px; margin-top: 10px; }
   .mini-btn { background: #232329; border: 1.5px solid #3a3a44; color: #e8e0d2; padding: 7px 12px; border-radius: 99px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit; }
   .mini-btn.on { background: #4a1020; border-color: #e8590c; color: #ffb25e; }
@@ -189,7 +190,7 @@
 
     <div id="vista-contar">
       <h1 style="margin-top:4px;">¿Cuánto tienes?</h1>
-      <p class="sub">Cuenta lo que hay ahorita de cada cosa.</p>
+      <p class="sub">Cuenta lo que hay ahorita de cada cosa. <b style="color:#ffd75e;">Toca el número para escribirlo con el teclado</b>, o ajusta con − y +.</p>
       <div class="bar"><div id="prog-bar"></div></div>
       <div class="prog-txt"><span id="prog-n">0 de 0 contados</span></div>
       <div id="lista" style="margin-top:14px;"></div>
@@ -405,7 +406,7 @@ function cardHtml(p) {
       '<div class="uni">' + (p.unidad || '') + '</div>' +
       '<div class="tienes" id="tienes-' + p.id + '"></div>' +
     '</div>' +
-    '<span class="stepper"><button onclick="paso(' + p.id + ',-1)">−</button><input id="hay-' + p.id + '" type="number" inputmode="numeric" placeholder="–" oninput="cambio(' + p.id + ')"><button onclick="paso(' + p.id + ',1)">+</button></span>' +
+    '<span class="stepper"><button onclick="paso(' + p.id + ',-1)">−</button><input id="hay-' + p.id + '" type="number" inputmode="decimal" placeholder="–" onfocus="this.select()" oninput="cambio(' + p.id + ')"><button onclick="paso(' + p.id + ',1)">+</button></span>' +
     '</div>' +
     '<div class="mini-btns">' +
       '<button class="mini-btn" id="bc-' + p.id + '" onclick="toggleCom(' + p.id + ')">💬 Comentario</button>' +
@@ -439,16 +440,17 @@ function refrescar(id) {
 }
 function paso(id, d) {
   const inp = $('hay-' + id);
-  let v = inp.value === '' ? 0 : parseInt(inp.value, 10);
+  let v = inp.value === '' ? 0 : parseFloat(String(inp.value).replace(',', '.'));
   if (isNaN(v)) v = 0;
-  v = Math.max(0, v + d);
+  v = Math.max(0, Math.round((v + d) * 100) / 100);
   inp.value = v;
   cambio(id);
 }
 function cambio(id) {
   const v = $('hay-' + id).value;
   if (!ESTADO[id]) ESTADO[id] = {};
-  if (v === '') delete ESTADO[id].hay; else ESTADO[id].hay = Math.max(0, parseInt(v, 10) || 0);
+  if (v === '') delete ESTADO[id].hay;
+  else { const n = parseFloat(String(v).replace(',', '.')); ESTADO[id].hay = isNaN(n) ? 0 : Math.max(0, Math.round(n * 100) / 100); }
   guardarDraft(); refrescar(id); avance();
 }
 function cambioCom(id) {
