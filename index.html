@@ -50,6 +50,8 @@
   .prod.ok { border-color: #2ea043; }
   .prod .nom { font-size: 17px; font-weight: 800; line-height: 1.25; }
   .prod .uni { color: #a89c8c; font-size: 13.5px; margin-top: 1px; }
+  .stepper-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 0 0 auto; }
+  .uni-num { font-size: 12.5px; font-weight: 900; color: #ffd75e; letter-spacing: .4px; text-transform: uppercase; }
   .prod .tienes { display: none; color: #5eead4; font-weight: 900; font-size: 13.5px; margin-top: 3px; }
   .prod.ok .tienes { display: block; }
   .fila { display: flex; align-items: flex-start; gap: 10px; }
@@ -403,10 +405,10 @@ function cardHtml(p) {
   return '<div class="prod" id="prod-' + p.id + '">' +
     '<div class="fila"><div class="izq">' +
       '<div class="nom">' + p.nombre + '</div>' +
-      '<div class="uni">' + (p.unidad || '') + '</div>' +
       '<div class="tienes" id="tienes-' + p.id + '"></div>' +
     '</div>' +
-    '<span class="stepper"><button onclick="paso(' + p.id + ',-1)">−</button><input id="hay-' + p.id + '" type="number" inputmode="decimal" placeholder="–" onfocus="this.select()" oninput="cambio(' + p.id + ')"><button onclick="paso(' + p.id + ',1)">+</button></span>' +
+    '<span class="stepper-wrap"><span class="stepper"><button onclick="paso(' + p.id + ',-1)">−</button><input id="hay-' + p.id + '" type="number" inputmode="decimal" placeholder="–" onfocus="this.select()" oninput="cambio(' + p.id + ')"><button onclick="paso(' + p.id + ',1)">+</button></span>' +
+    '<span class="uni-num">' + (p.unidad || '') + '</span></span>' +
     '</div>' +
     '<div class="mini-btns">' +
       '<button class="mini-btn" id="bc-' + p.id + '" onclick="toggleCom(' + p.id + ')">💬 Comentario</button>' +
