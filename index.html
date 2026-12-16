@@ -145,6 +145,7 @@
   table.vc .falta-c { color: #ffb25e; font-weight: 900; }
   table.vc .falta-l { color: #5eead4; font-weight: 900; }
   .circ { border: 2px solid #ffd75e; border-radius: 50%; padding: 0 6px; display: inline-block; min-width: 24px; }
+  .btn-dl { width: 100%; padding: 13px; border: none; border-radius: 14px; background: #ffd75e; color: #111; font-weight: 900; font-size: 15.5px; cursor: pointer; font-family: inherit; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -789,6 +790,110 @@ function vcFilas(prov) {
   return filas;
 }
 function vcTab(n) { VC_TAB = n; renderVC(); }
+function vcGruposDe(filas) {
+  const SUB_ORD = ['VERDURA','KILEADOS Y CONDIMENTOS','ABARROTES','CREMERÍA','LIMPIEZA Y OTROS','CAJA','LIMPIEZA'];
+  const grupos = {};
+  filas.forEach(f => { const sub = (f.p.seccion || '').split('·')[1]?.trim() || ''; (grupos[sub] = grupos[sub] || []).push(f); });
+  return Object.keys(grupos).sort((a, b) => {
+    const ia = SUB_ORD.indexOf(a), ib = SUB_ORD.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  }).map(sub => ({ sub, filas: grupos[sub].slice().sort((a, b) => a.p.nombre.localeCompare(b.p.nombre)) }));
+}
+function cargarImgVC(src) { return new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = src; }); }
+async function descargarVC() {
+  const filas = vcFilas(VC_TAB);
+  if (!filas.length) return;
+  const grupos = vcGruposDe(filas);
+  const W = 1040, MX = 20, TW = W - MX * 2, COLP = 340, COLN = 110;
+  const cv = document.createElement('canvas');
+  const ctx = cv.getContext('2d');
+  const wrap = (txt, maxW, font) => { ctx.font = font; const words = txt.split(' '); const lines = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines.slice(0, 2); };
+  // medir alto
+  let H = 30 + 110 + 64 + 40 + 58 + 42;
+  const filasMed = [];
+  grupos.forEach(g => {
+    if (g.sub) H += 46;
+    g.filas.forEach(f => {
+      const lines = wrap(f.p.nombre + ' (' + (f.p.unidad || '') + ')', COLP - 16, '800 30px system-ui, sans-serif');
+      const h = lines.length > 1 ? 84 : 54;
+      filasMed.push({ f, lines, h });
+      H += h;
+    });
+  });
+  H += 34;
+  cv.width = W; cv.height = H;
+  ctx.fillStyle = '#101014'; ctx.fillRect(0, 0, W, H);
+  let y = 30;
+  const [logoC, logoL] = await Promise.all([cargarImgVC(ASSETS + 'logo_cerveceria.png'), cargarImgVC(ASSETS + 'logo_live.png')]);
+  if (logoC && logoL) {
+    const hC = 84, hL = 100, wC = logoC.width * hC / logoC.height, wL = logoL.width * hL / logoL.height;
+    const total = wC + 26 + wL;
+    let x = (W - total) / 2;
+    ctx.drawImage(logoC, x, y + (hL - hC) / 2, wC, hC);
+    x += wC + 13;
+    ctx.fillStyle = '#f3ead9'; ctx.fillRect(x, y + 6, 3, hL - 12);
+    x += 13;
+    ctx.drawImage(logoL, x, y, wL, hL);
+  }
+  y += 110;
+  ctx.fillStyle = '#fff'; ctx.font = '900 44px system-ui, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('PEDIDO · ' + VC_TAB.toUpperCase(), W / 2, y + 44);
+  y += 64;
+  ctx.fillStyle = '#a89c8c'; ctx.font = '400 25px system-ui, sans-serif';
+  ctx.fillText('DEBE = lo que debe haber · HAY = lo que contaron · FALTA = lo que compras', W / 2, y + 28);
+  y += 40;
+  const x0 = MX;
+  ctx.fillStyle = '#f7941d'; ctx.beginPath(); ctx.roundRect(x0 + COLP, y, COLN * 3, 54, 8); ctx.fill();
+  ctx.fillStyle = '#1fae62'; ctx.beginPath(); ctx.roundRect(x0 + COLP + COLN * 3, y, COLN * 3, 54, 8); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = '900 27px system-ui, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('PRODUCTO', x0 + 4, y + 37);
+  ctx.fillStyle = '#111'; ctx.textAlign = 'center';
+  ctx.fillText('CERVECERÍA', x0 + COLP + COLN * 1.5, y + 37);
+  ctx.fillStyle = '#fff';
+  ctx.fillText('LIVE', x0 + COLP + COLN * 4.5, y + 37);
+  y += 58;
+  ctx.fillStyle = '#a89c8c'; ctx.font = '800 22px system-ui, sans-serif';
+  for (let i = 0; i < 6; i++) ctx.fillText(i % 3 === 0 ? 'DEBE' : (i % 3 === 1 ? 'HAY' : 'FALTA'), x0 + COLP + COLN * i + COLN / 2, y + 28);
+  y += 42;
+  let idx = 0, mi = 0;
+  const celdaNum = (c, cx, clase, nombre) => {
+    ctx.fillStyle = '#e8e0d2'; ctx.font = '400 30px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(String(c.debe), cx, 0);
+    ctx.fillText(c.hay === null ? '—' : String(c.hay), cx + COLN, 0);
+    const urg = c.falta > 0 && ((c.hay !== null && c.hay <= 1) || FRESCOS_VC.includes(nombre.toUpperCase()));
+    ctx.fillStyle = clase; ctx.font = '900 30px system-ui, sans-serif';
+    ctx.fillText(String(c.falta), cx + COLN * 2, 0);
+    if (urg) { ctx.strokeStyle = '#ffd75e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(cx + COLN * 2, -11, 34, 24, 0, 0, Math.PI * 2); ctx.stroke(); }
+  };
+  grupos.forEach(g => {
+    if (g.sub) {
+      ctx.fillStyle = '#3a2f10'; ctx.fillRect(x0, y, TW, 46);
+      ctx.fillStyle = '#ffd75e'; ctx.font = '900 25px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('— ' + g.sub + ' —', W / 2, y + 32);
+      y += 46;
+    }
+    g.filas.forEach(() => {
+      const m = filasMed[mi++];
+      if (idx % 2 === 1) { ctx.fillStyle = '#17171d'; ctx.fillRect(x0, y, TW, m.h); }
+      idx++;
+      const cy = y + (m.lines.length > 1 ? 36 : 37);
+      ctx.save(); ctx.translate(0, cy);
+      ctx.fillStyle = '#fff'; ctx.font = '800 30px system-ui, sans-serif'; ctx.textAlign = 'left';
+      m.lines.forEach((ln, li) => ctx.fillText(ln, x0 + 4, li * 34));
+      celdaNum(m.f.C, x0 + COLP + COLN / 2, '#ffb25e', m.f.p.nombre);
+      celdaNum(m.f.L, x0 + COLP + COLN * 3.5, '#5eead4', m.f.p.nombre);
+      ctx.restore();
+      y += m.h;
+    });
+  });
+  cv.toBlob(b => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = 'pedido_' + VC_TAB.toLowerCase().replace(/\s+/g, '_') + '.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, 'image/png');
+}
 function renderVC() {
   const nombres = proveedoresCatalogo();
   const conteos = {};
@@ -797,22 +902,16 @@ function renderVC() {
   $('vc-tabs').innerHTML = nombres.map(n => '<button class="ptab' + (n === VC_TAB ? ' on' : '') + '" onclick="vcTab(\'' + n.replace(/'/g, '') + '\')">' + n + (conteos[n] ? '<span class="n">' + conteos[n] + '</span>' : '') + '</button>').join('');
   const filas = vcFilas(VC_TAB);
   if (!filas.length) { $('vc-tabla').innerHTML = '<div class="vacio">Nada por comprar en ' + VC_TAB + ' 🎉</div>'; return; }
-  const SUB_ORD = ['VERDURA','KILEADOS Y CONDIMENTOS','ABARROTES','CREMERÍA','LIMPIEZA Y OTROS','CAJA','LIMPIEZA'];
-  const grupos = {};
-  filas.forEach(f => { const sub = (f.p.seccion || '').split('·')[1]?.trim() || ''; (grupos[sub] = grupos[sub] || []).push(f); });
-  const claves = Object.keys(grupos).sort((a, b) => {
-    const ia = SUB_ORD.indexOf(a), ib = SUB_ORD.indexOf(b);
-    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-  });
+  const grupos = vcGruposDe(filas);
   const celdaHtml = (c, clase, nombre) => {
     const urg = c.falta > 0 && ((c.hay !== null && c.hay <= 1) || FRESCOS_VC.includes(nombre.toUpperCase()));
     const f = urg ? '<span class="circ">' + c.falta + '</span>' : String(c.falta);
     return '<td>' + c.debe + '</td><td>' + (c.hay === null ? '—' : c.hay) + '</td><td class="' + clase + '">' + f + '</td>';
   };
   let cuerpo = '';
-  claves.forEach(sub => {
-    if (sub) cuerpo += '<tr class="sec-row"><td colspan="7">— ' + sub + ' —</td></tr>';
-    grupos[sub].slice().sort((a, b) => a.p.nombre.localeCompare(b.p.nombre)).forEach(f => {
+  grupos.forEach(g => {
+    if (g.sub) cuerpo += '<tr class="sec-row"><td colspan="7">— ' + g.sub + ' —</td></tr>';
+    g.filas.forEach(f => {
       cuerpo += '<tr><td class="prod">' + f.p.nombre + ' <span style="color:#a89c8c; font-weight:600;">(' + (f.p.unidad || '') + ')</span></td>' + celdaHtml(f.C, 'falta-c', f.p.nombre) + celdaHtml(f.L, 'falta-l', f.p.nombre) + '</tr>';
     });
   });
@@ -822,7 +921,8 @@ function renderVC() {
     '<div class="vc-legend">DEBE = lo que debe haber · HAY = lo que contaron · FALTA = lo que compras</div>' +
     '<table class="vc"><colgroup><col style="width:34%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"></colgroup><tr><th style="text-align:left;">PRODUCTO</th><th colspan="3" class="h-cerv">CERVECERÍA</th><th colspan="3" class="h-live">LIVE</th></tr>' +
     '<tr><th></th><th class="sub-h">DEBE</th><th class="sub-h">HAY</th><th class="sub-h">FALTA</th><th class="sub-h">DEBE</th><th class="sub-h">HAY</th><th class="sub-h">FALTA</th></tr>' +
-    cuerpo + '</table></div>';
+    cuerpo + '</table></div>' +
+    '<button class="btn-dl" onclick="descargarVC()">⬇️ Descargar imagen</button>';
 }
 
 /* ---------- PESTAÑAS (proveedores) ---------- */
