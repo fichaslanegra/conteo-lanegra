@@ -146,6 +146,11 @@
     <button id="sem-despues">Después →</button>
   </div>
   <div id="adm-avance"></div>
+  <div class="adm-card" id="adm-compras-card" style="display:none;">
+    <h3 style="margin:0 0 4px;">🛒 LISTA DE COMPRAS POR PROVEEDOR</h3>
+    <div style="font-size:12.5px; color:#a89c8c; margin-bottom:6px;">Lo que falta comprar, separado por lugar de compra y por sucursal.</div>
+    <div id="adm-compras"></div>
+  </div>
   <div id="adm-lista"></div>
   <div class="adm-card mini-form">
     <h3>➕ Agregar producto al catálogo</h3>
@@ -351,6 +356,48 @@ if (new URLSearchParams(location.search).has('admin')) {
     if (!error) { $('np-nombre').value = ''; $('np-unidad').value = ''; $('np-dc').value = ''; $('np-dl').value = ''; }
   };
 }
+function admComprasRender(envios, items) {
+  const sucDe = {};
+  envios.forEach(e => sucDe[e.id] = e.sucursal);
+  const secDe = {};
+  PRODS.forEach(p => secDe[p.id] = p.seccion);
+  const agg = {};
+  items.forEach(it => {
+    const suc = sucDe[it.envio_id]; if (!suc) return;
+    const k = it.producto_id || it.nombre;
+    if (!agg[k]) agg[k] = { nombre: it.nombre, unidad: it.unidad || '', seccion: it.seccion || secDe[it.producto_id] || '', por: {} };
+    agg[k].por[suc] = { debe: it.debe || 0, hay: it.hay, urgente: !!it.urgente };
+  });
+  const filas = Object.values(agg).map(a => {
+    const c = a.por['Cervecería'], l = a.por['Live'];
+    const fC = c ? Math.max(0, (c.debe || 0) - (c.hay ?? 0)) : 0;
+    const fL = l ? Math.max(0, (l.debe || 0) - (l.hay ?? 0)) : 0;
+    const urg = [c, l].some(x => x && (x.urgente || (Math.max(0, (x.debe || 0) - (x.hay ?? 0)) > 0 && ((x.hay ?? 99) <= 1 || FRESCOS.includes(a.nombre.toUpperCase())))));
+    return { ...a, c, l, fC, fL, urg, comprar: fC + fL > 0 };
+  }).filter(f => f.comprar);
+  const provs = {};
+  filas.forEach(f => { const p = (f.seccion.split('·')[0] || 'Otros').trim(); (provs[p] = provs[p] || []).push(f); });
+  const ordenSub = { 'VERDURA': 0, 'KILEADOS Y CONDIMENTOS': 1, 'ABARROTES': 2, 'CREMERÍA': 3, 'CAJA': 4 };
+  const html = Object.entries(provs).map(([prov, fs]) => {
+    fs.sort((a, b) => {
+      const sa = (a.seccion.split('·')[1] || '').trim(), sb = (b.seccion.split('·')[1] || '').trim();
+      const d = (ordenSub[sa] ?? 9) - (ordenSub[sb] ?? 9);
+      return d !== 0 ? d : a.nombre.localeCompare(b.nombre);
+    });
+    const filasHtml = fs.map(f => {
+      const sub = (f.seccion.split('·')[1] || '').trim();
+      const celda = (x, falta) => x ? ('faltan <b style="color:#ffd75e;">' + falta + '</b> <span style="color:#a89c8c;">(hay ' + (x.hay ?? 0) + ' de ' + (x.debe || 0) + ')</span>') : '<span style="color:#a89c8c;">sin conteo</span>';
+      return '<div style="padding:8px 2px; border-top:1px solid #26262e;">' +
+        '<div style="font-weight:800;">' + f.nombre + ' <span style="color:#ffd75e; font-size:12px;">' + f.unidad.toUpperCase() + '</span>' + (f.urg ? ' <span class="urge">⚠️ URGE</span>' : '') + (sub ? ' <span style="color:#a89c8c; font-size:11.5px;">· ' + sub + '</span>' : '') + '</div>' +
+        '<div style="font-size:13.5px; margin-top:2px;">🟠 Cervecería: ' + celda(f.c, f.fC) + '</div>' +
+        '<div style="font-size:13.5px;">🟢 Live: ' + celda(f.l, f.fL) + '</div></div>';
+    }).join('');
+    return '<div style="margin-top:12px;"><div style="font-weight:900; font-size:16px; color:#ffd75e;">🏪 ' + prov.toUpperCase() + ' <span style="color:#a89c8c; font-size:12.5px;">(' + fs.length + ' por comprar)</span></div>' + filasHtml + '</div>';
+  }).join('');
+  $('adm-compras').innerHTML = html || '<div class="vacio">Con los conteos recibidos, no falta nada por comprar 🎉</div>';
+  $('adm-compras-card').style.display = envios.length ? '' : 'none';
+}
+
 async function cargarAdmin() {
   const ini = lunesDe(new Date()); ini.setDate(ini.getDate() + semOff * 7);
   const fin = new Date(ini); fin.setDate(fin.getDate() + 6);
@@ -369,6 +416,7 @@ async function cargarAdmin() {
   if (!lista.length) { $('adm-lista').innerHTML = '<p class="vacio">Sin envíos esta semana.</p>'; return; }
   const ids = lista.map(e => e.id);
   const { data: items } = await sb.from('conteo_items').select('*').in('envio_id', ids).order('id');
+  admComprasRender(lista, items || []);
   const porEnv = {};
   (items || []).forEach(i => { (porEnv[i.envio_id] = porEnv[i.envio_id] || []).push(i); });
   $('adm-lista').innerHTML = lista.map(e => {
