@@ -261,6 +261,7 @@
   <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:10px;">
     <div class="sec-t" id="adm-compras-titulo" style="margin-bottom:0;">Por comprar</div>
     <button class="btn-edit-tab" onclick="abrirModalTab(false)">Editar pestaña</button>
+    <button class="btn-edit-tab" id="btn-ped-img" onclick="pedToggle()">🖼️ Imagen proveedor</button>
   </div>
   <p class="sec-d">Esto es lo que hay que comprar según el último conteo.</p>
   <div class="prov-tabs" id="adm-tabs"></div>
@@ -759,6 +760,8 @@ function renderCompras() {
     nombres.map(n => '<button class="ptab' + (n === ADM_TAB ? ' on' : '') + '" onclick="admTab(\'' + n.replace(/'/g, '') + '\')">' + n + ((provs[n] || []).length ? '<span class="n">' + provs[n].length + '</span>' : '') + '</button>').join('') +
     '<button class="ptab" onclick="abrirModalTab(true)">+ Pestaña</button>';
   document.querySelector('.btn-edit-tab').style.display = ADM_TAB === '__URG' ? 'none' : '';
+  const bpi = $('btn-ped-img');
+  if (bpi) { bpi.style.display = ADM_TAB === '__URG' ? 'none' : ''; bpi.textContent = PED_ON ? '✔ Terminar imagen' : '🖼️ Imagen proveedor'; bpi.style.borderColor = PED_ON ? '#ffc107' : ''; bpi.style.color = PED_ON ? '#ffc107' : ''; }
   if (ADM_TAB === '__URG') {
     $('adm-compras-titulo').textContent = '🚨 Urgentes en ' + ADM_SUC;
     const envDeU = {};
@@ -775,6 +778,19 @@ function renderCompras() {
   }
   $('adm-compras-titulo').textContent = ADM_TAB ? ('Por comprar en ' + ADM_TAB) : 'Por comprar';
   const fs = (ADM_TAB ? (provs[ADM_TAB] || []) : []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
+  PED_FS = fs;
+  if (PED_ON) {
+    const pm = pedMap();
+    $('adm-compras').innerHTML = '<div style="color:#a89c8c; font-size:13.5px; margin-bottom:8px;">Marca ✅ SÍ / 🚫 NO y escribe cuánto compras de cada uno. La imagen sale <b>solo con los ✅</b>, sin faltantes.</div>' +
+      (fs.length ? fs.map(f => { const e = pm[f.producto_id] || { si: 1, cant: '' }; const si = e.si !== 0;
+        return '<div class="compra-row" style="' + (si ? '' : 'opacity:.45;') + '"><button onclick="pedSi(' + f.producto_id + ')" style="background:' + (si ? '#0d2417' : '#2a1215') + '; border:1.5px solid ' + (si ? '#2ea043' : '#6e1f1f') + '; color:' + (si ? '#5eead4' : '#ff8a8a') + '; border-radius:10px; padding:9px 10px; font-size:13.5px; cursor:pointer; font-weight:900; font-family:inherit; white-space:nowrap;">' + (si ? '✅ SÍ' : '🚫 NO') + '</button>' +
+        '<div style="flex:1;"><span class="nm">' + f.nombre + '</span><div class="dh">Faltan ' + f.falta + ' ' + (f.unidad || '') + '</div></div>' +
+        '<input type="text" placeholder="' + f.falta + '" value="' + String(e.cant || '').replace(/"/g, '&quot;') + '" oninput="pedCant(' + f.producto_id + ', this.value)" style="width:104px; padding:10px 6px; border-radius:10px; border:2px solid #ffc107; background:#1e1a0a; color:#fff; font-size:15px; font-weight:800; text-align:center; font-family:inherit;"></div>';
+      }).join('') : '<div class="vacio">Nada por comprar aquí 🎉</div>') +
+      '<button class="btn-dl" style="margin-top:10px;" onclick="generarImagenPedido()">⬇️ GENERAR IMAGEN DEL PEDIDO</button>';
+    $('adm-extras').innerHTML = '';
+    return;
+  }
   $('adm-compras').innerHTML = fs.length ? fs.map(f =>
     '<div class="compra-row"><input type="checkbox" class="chk-surt" value="' + f.producto_id + '">' +
     '<div style="flex:1;"><span class="nm">' + f.nombre + '</span>' + (f.urg ? ' <span class="urg">⚠️ URGE</span>' : '') +
@@ -803,6 +819,57 @@ function renderCompras() {
         return '<div class="compra-row"><div style="flex:1;">' + estado + '<span class="nm">' + x.nombre + '</span>' + (x.comentario ? ' <span style="color:#a89c8c;">· ' + x.comentario + '</span>' : '') + '<div style="color:#a89c8c; font-size:12.5px;">' + (ROLES_NOMBRE[e.rol] || '') + (hora ? ' · ' + hora : '') + '</div></div></div>';
       }).join('') + '</div>'
     : '';
+}
+// ===== Imagen de pedido para el proveedor (sin faltantes) =====
+let PED_ON = false, PED_FS = [];
+function pedClave() { return ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|' + (ADM_TAB || ''); }
+function pedTodo() { try { return JSON.parse(localStorage.getItem('conteo_pedido_prov_v1') || '{}'); } catch (e) { return {}; } }
+function pedMap() { return pedTodo()[pedClave()] || {}; }
+function pedSet(pid, campo, valor) { const t = pedTodo(); const k = pedClave(); t[k] = t[k] || {}; t[k][pid] = t[k][pid] || { si: 1, cant: '' }; t[k][pid][campo] = valor; try { localStorage.setItem('conteo_pedido_prov_v1', JSON.stringify(t)); } catch (e) {} }
+function pedToggle() { PED_ON = !PED_ON; renderCompras(); }
+function pedSi(pid) { const m = pedMap()[pid]; pedSet(pid, 'si', (m && m.si === 0) ? 1 : 0); renderCompras(); }
+function pedCant(pid, v) { pedSet(pid, 'cant', v); }
+async function generarImagenPedido() {
+  const pm = pedMap();
+  const rows = (PED_FS || []).filter(f => { const e = pm[f.producto_id]; return !e || e.si !== 0; })
+    .map(f => { const e = pm[f.producto_id] || {}; return { nombre: f.nombre, cant: String(e.cant || '').trim() || (f.falta + ' ' + (f.unidad || '')).trim() }; });
+  if (!rows.length) { alert('No hay productos marcados con ✅ SÍ'); return; }
+  const W = 1040, MX = 24, ROWH = 76;
+  const logo = await cargarImgVC(ASSETS + (ADM_SUC === 'Live' ? 'logo_live.png' : 'logo_cerveceria.png'));
+  const LW = 300, LH = logo ? LW * logo.height / logo.width : 0;
+  const H = 24 + LH + 62 + 40 + 56 + rows.length * ROWH + 26;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#0d0d11'; ctx.fillRect(0, 0, W, H);
+  let y = 24;
+  if (logo) { ctx.drawImage(logo, (W - LW) / 2, y, LW, LH); y += LH + 10; }
+  ctx.textAlign = 'center'; ctx.fillStyle = '#ffc107'; ctx.font = '900 42px system-ui, sans-serif';
+  ctx.fillText('PEDIDO · ' + (ADM_TAB || '').toUpperCase(), W / 2, y + 42); y += 62;
+  ctx.fillStyle = '#d8d0c2'; ctx.font = '400 25px system-ui, sans-serif';
+  ctx.fillText(ADM_SUC + ' — pedido final', W / 2, y + 28); y += 40;
+  ctx.textAlign = 'left'; ctx.fillStyle = '#a89c8c'; ctx.font = '800 23px system-ui, sans-serif';
+  ctx.fillText('PRODUCTO', MX + 12, y + 34);
+  ctx.fillStyle = '#ffc107'; ctx.textAlign = 'center';
+  ctx.fillText('COMPRO', W - MX - 105, y + 34); y += 46;
+  ctx.strokeStyle = '#3c3c46'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(MX, y); ctx.lineTo(W - MX, y); ctx.stroke(); y += 10;
+  const fitF = (txt, maxW, base) => { let sz = base; while (sz > 13) { ctx.font = '800 ' + sz + 'px system-ui, sans-serif'; if (ctx.measureText(txt).width <= maxW) break; sz -= 1; } return sz; };
+  rows.forEach((r, i) => {
+    const ry = y + i * ROWH;
+    if (i % 2 === 0) { ctx.fillStyle = '#16161d'; ctx.beginPath(); ctx.roundRect(MX - 6, ry + 4, W - (MX - 6) * 2, ROWH - 8, 10); ctx.fill(); }
+    ctx.textAlign = 'left'; ctx.fillStyle = '#f0ebe1';
+    fitF(r.nombre, 720, 29);
+    ctx.fillText(r.nombre, MX + 12, ry + ROWH / 2 + 10);
+    const bx = W - MX - 210, bw = 210, bh = ROWH - 20;
+    ctx.fillStyle = '#0d1e14'; ctx.beginPath(); ctx.roundRect(bx, ry + 10, bw, bh, 10); ctx.fill();
+    ctx.strokeStyle = '#2ea043'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(bx, ry + 10, bw, bh, 10); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+    fitF(r.cant, bw - 16, 26);
+    ctx.fillText(r.cant, bx + bw / 2, ry + ROWH / 2 + 9);
+  });
+  const a = document.createElement('a');
+  a.download = 'pedido_' + (ADM_TAB || 'proveedor').replace(/\s+/g, '_').toLowerCase() + '_' + ADM_SUC.toLowerCase() + '.png';
+  a.href = cv.toDataURL('image/png');
+  a.click();
 }
 function admTab(n) { ADM_TAB = n; renderCompras(); renderProductos(); }
 function admSuc(s) {
