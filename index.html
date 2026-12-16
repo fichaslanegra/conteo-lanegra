@@ -90,7 +90,10 @@
   @keyframes ledpulso-y { 0%, 100% { box-shadow: 0 0 10px #ffd75e33; } 50% { box-shadow: 0 0 22px #ffd75e77; } }
   .alerta-urg { width: 100%; padding: 14px; border-radius: 16px; border: 2.5px solid #ff3b30; background: #3d0b0b; color: #fff; font-weight: 900; font-size: 16.5px; letter-spacing: .5px; cursor: pointer; font-family: inherit; position: relative; margin-top: 12px; animation: sirena-pulso .8s linear infinite, sirena-fondo .8s linear infinite; }
   .alerta-urg::before { content: ''; position: absolute; inset: -3px; border-radius: 16px; padding: 3px; background: conic-gradient(from var(--angulo), #6e1f1f 0 52%, #ff3b30 76%, #ffd9d4 88%, #ff3b30 97%, #6e1f1f 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; animation: ledgiro 1.2s linear infinite; pointer-events: none; }
-  .alerta-urg .sir { display: inline-block; font-size: 21px; animation: sirena-giro .45s ease-in-out infinite alternate; }
+  .alerta-urg .sir, .urg-pend .sir { display: inline-block; font-size: 21px; animation: sirena-giro .45s ease-in-out infinite alternate; }
+  .urg-pend { border: 2.5px solid #ff3b30; border-radius: 16px; padding: 13px 14px; color: #fff; margin: 4px 0 14px; position: relative; animation: sirena-pulso .8s linear infinite, sirena-fondo .8s linear infinite; }
+  .urg-pend .btn-ya { width: 100%; margin-top: 9px; padding: 12px; border: none; border-radius: 12px; background: #2ea043; color: #fff; font-weight: 900; font-size: 15px; cursor: pointer; font-family: inherit; }
+  .tab.con-urg { border-color: #ff3b30 !important; animation: sirena-pulso .8s linear infinite; }
   @keyframes sirena-pulso { 0%, 49% { box-shadow: 0 0 0 3px #0d0d11, 0 0 0 6px #ff3b30, 0 0 26px #ff3b30cc; } 50%, 100% { box-shadow: 0 0 0 3px #0d0d11, 0 0 0 6px #7a1616, 0 0 6px #ff3b3044; } }
   @keyframes sirena-fondo { 0%, 49% { background: #6d1212; } 50%, 100% { background: #2a0505; } }
   @keyframes sirena-giro { from { transform: rotate(-16deg) scale(1); } to { transform: rotate(16deg) scale(1.18); } }
@@ -205,6 +208,7 @@
     </div>
 
     <div id="vista-extras" style="display:none;">
+      <div id="urg-pendiente"></div>
       <h1 style="margin-top:4px;">🚨 Lista urgente</h1>
       <p class="sub">Escribe lo que ocupes de un día para otro. Esta lista chica se puede enviar <b>SIN hacer el conteo</b>.</p>
       <label style="display:block; font-weight:900; font-size:15px; margin:12px 0 6px;">¿Qué ocupas?</label>
@@ -386,6 +390,7 @@ async function elegirRol(r) {
   cargarDraft();
   pintar();
   pintarExtras();
+  cargarUrgPendiente();
   verTab('contar');
 }
 function verTab(t) {
@@ -394,6 +399,7 @@ function verTab(t) {
   $('tab-extras').classList.toggle('on', t === 'extras');
   $('vista-contar').style.display = t === 'contar' ? '' : 'none';
   $('vista-extras').style.display = t === 'extras' ? '' : 'none';
+  if (t === 'extras') cargarUrgPendiente();
   pintarBarra();
 }
 function pintarBarra() {
@@ -501,6 +507,37 @@ function pintarExtras() {
     : '<div class="vacio">Todavía no agregas nada.</div>';
   pintarBarra();
 }
+let URG_PEND = [];
+async function cargarUrgPendiente() {
+  if (!SUC || !ROL) return;
+  const { data: envs } = await sb.from('conteo_envios').select('*').eq('sucursal', SUC).eq('rol', ROL).eq('semana', ymd(lunesDe(new Date()))).eq('tipo', 'urgente').order('creado', { ascending: false });
+  const pend = (envs || []).filter(e => !e.comprada && e.cerrada_por !== 'empleado');
+  let items = [];
+  if (pend.length) {
+    const { data } = await sb.from('conteo_items').select('*').in('envio_id', pend.map(e => e.id)).order('id');
+    items = data || [];
+  }
+  URG_PEND = pend.map(e => ({ e, items: items.filter(i => i.envio_id === e.id) }));
+  pintarUrgPendiente();
+}
+function pintarUrgPendiente() {
+  const tab = $('tab-extras');
+  if (tab) tab.classList.toggle('con-urg', URG_PEND.length > 0);
+  const cont = $('urg-pendiente');
+  if (!cont) return;
+  cont.innerHTML = URG_PEND.map(({ e, items }) =>
+    '<div class="urg-pend"><div style="font-weight:900; font-size:16px;"><span class="sir">🚨</span> TU LISTA URGENTE SIGUE PENDIENTE</div>' +
+    items.map(x => '<div style="margin-top:5px; font-weight:800;">• ' + x.nombre + (x.comentario ? ' <span style="color:#ffd9d4;">· ' + x.comentario + '</span>' : '') + '</div>').join('') +
+    '<div style="color:#ffd9d4; font-size:12.5px; margin-top:7px;">Se apaga cuando te lo entreguen. Si ya te lo entregaron, márcalo aquí:</div>' +
+    '<button class="btn-ya" onclick="marcarEntregado(' + e.id + ')">✅ YA ME ENTREGÓ</button></div>'
+  ).join('');
+}
+async function marcarEntregado(id) {
+  const { error } = await sb.from('conteo_envios').update({ cerrada_por: 'empleado' }).eq('id', id);
+  if (error) { alert('Error: ' + error.message); return; }
+  cargarUrgPendiente();
+}
+setInterval(() => { if (SUC && ROL && $('vista-conteo').style.display !== 'none') cargarUrgPendiente(); }, 60000);
 async function enviarUrgente() {
   if (!EXTRAS.length) { alert('Agrega primero lo que necesitas a la lista urgente.'); return; }
   const b = $('btn-enviar');
@@ -513,6 +550,7 @@ async function enviarUrgente() {
   EXTRAS = [];
   guardarDraft();
   pintarExtras();
+  cargarUrgPendiente();
   $('celeb-emoji').textContent = '🚨';
   $('celeb-titulo').textContent = '¡Lista urgente enviada!';
   $('celeb-txt').textContent = 'Ya quedó registrada, sin hacer el conteo.';
@@ -626,7 +664,7 @@ async function cargarAdmin() {
   ADM_DATA.urgentes = { 'Cervecería': [], 'Live': [] };
   itemsTodos.filter(i => !i.producto_id && i.urgente).forEach(x => {
     const e = envPorId[x.envio_id];
-    if (e && ADM_DATA.urgentes[e.sucursal]) ADM_DATA.urgentes[e.sucursal].push({ x, e });
+    if (e && !e.comprada && ADM_DATA.urgentes[e.sucursal]) ADM_DATA.urgentes[e.sucursal].push({ x, e });
   });
   renderAlerta();
   renderUltimos();
@@ -647,9 +685,20 @@ function renderAlerta() {
   $('adm-alerta').innerHTML = sucs.map(su => {
     const lista = urg[su];
     const abierto = URG_VER === su;
+    const grupos = [];
+    lista.forEach(({ x, e }) => { let g = grupos.find(g => g.e.id === e.id); if (!g) { g = { e, items: [] }; grupos.push(g); } g.items.push(x); });
     return '<button class="alerta-urg" onclick="verUrgente(\'' + su + '\')"><span class="sir">🚨</span> ¡LISTA URGENTE EN ' + su.toUpperCase() + '! (' + lista.length + ') ' + (abierto ? '▾' : '▸') + '</button>' +
-      (abierto ? '<div class="adm-card" style="border-color:#6e1f1f; margin-top:8px;">' + lista.map(({ x, e }) => '<div class="compra-row"><div style="flex:1;"><span class="nm">' + x.nombre + '</span>' + (x.comentario ? ' <span style="color:#a89c8c;">· ' + x.comentario + '</span>' : '') + '<div style="color:#a89c8c; font-size:12.5px;">' + (ROLES_NOMBRE[e.rol] || '') + (e.creado ? ' · ' + new Date(e.creado).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }) : '') + '</div></div></div>').join('') + '</div>' : '');
+      (abierto ? '<div class="adm-card" style="border-color:#6e1f1f; margin-top:8px;">' + grupos.map(({ e, items }) =>
+        items.map(x => '<div class="compra-row"><div style="flex:1;"><span class="nm">' + x.nombre + '</span>' + (x.comentario ? ' <span style="color:#a89c8c;">· ' + x.comentario + '</span>' : '') + '<div style="color:#a89c8c; font-size:12.5px;">' + (ROLES_NOMBRE[e.rol] || '') + (e.creado ? ' · ' + new Date(e.creado).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }) : '') + '</div></div></div>').join('') +
+        (e.cerrada_por === 'empleado' ? '<div style="color:#ffd75e; font-weight:800; font-size:13.5px; margin:8px 0 2px;">👉 El empleado marcó YA ME ENTREGÓ — tu alarma sigue hasta que la desactives tú.</div>' : '') +
+        '<button onclick="marcarComprada(' + e.id + ')" style="width:100%; margin-top:8px; padding:12px; border:none; border-radius:12px; background:#2ea043; color:#fff; font-weight:900; font-size:15px; cursor:pointer; font-family:inherit;">✅ YA LA COMPRÉ — DESACTIVAR ALARMA</button>'
+      ).join('<div style="border-top:1px solid #26262e; margin:10px 0;"></div>') + '</div>' : '');
   }).join('');
+}
+async function marcarComprada(id) {
+  const { error } = await sb.from('conteo_envios').update({ comprada: true, cerrada_por: 'admin' }).eq('id', id);
+  if (error) { alert('Error: ' + error.message); return; }
+  cargarAdmin();
 }
 function renderUltimos() {
   const surt = surtidos();
@@ -720,7 +769,8 @@ function renderCompras() {
     ? '<div class="adm-card"><h3>📝 Extras / 🚨 Urgentes que pidieron</h3>' + extras.map(x => {
         const e = envDe[x.envio_id] || {};
         const hora = e.creado ? new Date(e.creado).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }) : '';
-        return '<div class="compra-row"><div style="flex:1;">' + (x.urgente ? '<span style="color:#ff8a8a; font-weight:900;">🚨 URGENTE</span> · ' : '') + '<span class="nm">' + x.nombre + '</span>' + (x.comentario ? ' <span style="color:#a89c8c;">· ' + x.comentario + '</span>' : '') + '<div style="color:#a89c8c; font-size:12.5px;">' + (ROLES_NOMBRE[e.rol] || '') + (hora ? ' · ' + hora : '') + '</div></div></div>';
+        const estado = e.comprada ? '<span style="color:#5eead4; font-weight:900;">✅ COMPRADA</span> · ' : (x.urgente && e.cerrada_por === 'empleado' ? '<span style="color:#ffd75e; font-weight:900;">👉 YA ME ENTREGÓ (empleado)</span> · ' : (x.urgente ? '<span style="color:#ff8a8a; font-weight:900;">🚨 URGENTE</span> · ' : ''));
+        return '<div class="compra-row"><div style="flex:1;">' + estado + '<span class="nm">' + x.nombre + '</span>' + (x.comentario ? ' <span style="color:#a89c8c;">· ' + x.comentario + '</span>' : '') + '<div style="color:#a89c8c; font-size:12.5px;">' + (ROLES_NOMBRE[e.rol] || '') + (hora ? ' · ' + hora : '') + '</div></div></div>';
       }).join('') + '</div>'
     : '';
 }
