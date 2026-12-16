@@ -64,6 +64,20 @@
   .confeti { position: fixed; top: -12px; z-index: 61; font-size: 18px; animation: caer linear forwards; pointer-events: none; }
   @keyframes caer { to { transform: translateY(105vh) rotate(560deg); } }
   .vacio { color: #a89c8c; text-align: center; padding: 26px 10px; font-size: 14.5px; }
+  .uni-badge { background: #ffd75e; color: #111; font-weight: 900; font-size: 12.5px; padding: 5px 10px; border-radius: 99px; text-transform: uppercase; white-space: nowrap; letter-spacing: .4px; }
+  .contado-tag { display: none; background: #0d2e21; color: #5eead4; font-weight: 900; font-size: 12px; padding: 5px 10px; border-radius: 99px; white-space: nowrap; }
+  .prod.ok .contado-tag { display: inline-block; }
+  .herramientas { position: sticky; top: 64px; z-index: 29; background: #0d0d11ee; backdrop-filter: blur(6px); padding: 8px 2px; display: none; }
+  .herramientas.on { display: block; }
+  .buscador { width: 100%; background: #17171d; border: 2px solid #3a3a44; border-radius: 14px; color: #fff; padding: 13px 14px; font-size: 16.5px; font-family: inherit; }
+  .buscador:focus { border-color: #ffd75e; outline: none; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip-sec { flex: 0 0 auto; background: #232329; color: #e8e0d2; border: 1.5px solid #3a3a44; padding: 8px 13px; border-radius: 99px; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .chip-sec.fal { border-color: #f7941d; color: #ffd75e; }
+  .stepper button { width: 50px; height: 50px; font-size: 26px; border-radius: 14px; }
+  .stepper input { width: 76px; height: 50px; font-size: 21px; border-radius: 14px; }
+  .hay-lbl { font-size: 13px; font-weight: 800; color: #a89c8c; text-transform: uppercase; }
   /* admin */
   .adm-card { background: #17171d; border: 1.5px solid #2c2c34; border-radius: 16px; padding: 14px; margin-bottom: 12px; }
   .adm-card h3 { font-size: 16px; margin-bottom: 8px; }
@@ -102,6 +116,12 @@
   <div class="prog-wrap" id="prog-wrap">
     <div class="prog-txt"><span>Avance: <b id="prog-n">0/0</b></span><span id="prog-pct">0%</span></div>
     <div class="bar"><div id="prog-bar"></div></div>
+  </div>
+
+  <div class="herramientas" id="herramientas">
+    <input class="buscador" id="buscador" placeholder="🔎 Buscar producto… (ej. limón, corona, salsa)">
+    <div class="chips" id="chips"></div>
+    <button class="chip-sec" id="btn-faltantes" style="margin-top:6px;">👀 Ver solo los que me faltan</button>
   </div>
 
   <div id="lista"></div>
@@ -192,15 +212,22 @@ function esFresco(p) { return FRESCOS.includes((p.nombre || '').toUpperCase()); 
 function guardarDraft() { try { localStorage.setItem(claveDraft(), JSON.stringify(ESTADO)); } catch(e) {} }
 
 function misProds() { return PRODS.filter(p => (p.area || 'cocina') === ROL); }
+let SECS = [];
 function pintar() {
   const cont = $('lista');
   const grupos = {};
   misProds().forEach(p => { (grupos[p.seccion] = grupos[p.seccion] || []).push(p); });
-  cont.innerHTML = Object.entries(grupos).map(([sec, items]) => {
+  SECS = Object.keys(grupos);
+  cont.innerHTML = Object.entries(grupos).map(([sec, items], i) => {
     const etiqueta = sec.includes('·') ? sec.split('·')[1].trim() : sec;
     const prov = sec.includes('·') ? sec.split('·')[0].trim() : '';
-    return '<div class="sec-head">' + etiqueta + '<span>' + prov + '</span></div>' + items.map(cardHtml).join('');
+    return '<div class="sec-head" id="sec-' + i + '" data-sec="' + i + '">' + etiqueta + '<span>' + (prov ? prov + ' · ' : '') + '<b class="sec-prog" data-sec="' + i + '">0/' + items.length + '</b></span></div><div class="sec-body" data-sec="' + i + '">' + items.map(cardHtml).join('') + '</div>';
   }).join('');
+  $('chips').innerHTML = SECS.map((sec, i) => {
+    const etiqueta = sec.includes('·') ? sec.split('·')[1].trim() : sec;
+    return '<button class="chip-sec" onclick="saltar(' + i + ')">' + etiqueta + '</button>';
+  }).join('') ;
+  $('herramientas').classList.add('on');
   misProds().forEach(p => {
     const st = ESTADO[p.id] || {};
     const inp = $('hay-' + p.id);
@@ -215,10 +242,12 @@ function pintar() {
 }
 
 function cardHtml(p) {
-  return '<div class="prod" id="prod-' + p.id + '">' +
-    '<div class="nom"><span>' + p.nombre + '</span><span class="uni">' + (p.unidad || '') + '</span></div>' +
+  return '<div class="prod" id="prod-' + p.id + '" data-nombre="' + (p.nombre || '').replace(/"/g, '') + '">' +
+    '<div class="nom"><span>' + p.nombre + '</span><span style="display:flex; gap:6px; align-items:center;"><span class="contado-tag">✓ CONTADO</span><span class="uni-badge">' + (p.unidad || '') + '</span></span></div>' +
     '<div class="fila">' +
-      '<span class="stepper" style="margin-left:0;"><button onclick="paso(' + p.id + ',-1)">−</button><input id="hay-' + p.id + '" type="number" inputmode="numeric" placeholder="Hay" oninput="cambio(' + p.id + ')"><button onclick="paso(' + p.id + ',1)">+</button></span>' +
+      '<span class="hay-lbl">Hay:</span>' +
+      '<span class="stepper" style="margin-left:0;"><button onclick="paso(' + p.id + ',-1)">−</button><input id="hay-' + p.id + '" type="number" inputmode="numeric" placeholder="0" oninput="cambio(' + p.id + ')"><button onclick="paso(' + p.id + ',1)">+</button></span>' +
+      '<span class="hay-lbl">' + (p.unidad || '') + '</span>' +
     '</div>' +
     '<div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="btn-com" id="bc-' + p.id + '" onclick="toggleCom(' + p.id + ')">💬 Comentario</button>' +
     '<button class="btn-com" id="bu-' + p.id + '" onclick="toggleUrge(' + p.id + ')">⚠️ URGE</button></div>' +
@@ -273,8 +302,36 @@ function avance() {
   $('prog-pct').textContent = pct + '%';
   $('prog-bar').style.width = pct + '%';
   $('btn-enviar').classList.toggle('listo', pct === 100);
-  $('btn-enviar').textContent = pct === 100 ? '✅ ¡COMPLETO! ENVIAR CONTEO 🚀' : 'ENVIAR CONTEO 🚀 (' + pct + '%)';
+  $('btn-enviar').textContent = pct === 100 ? '✅ ¡COMPLETO! ENVIAR CONTEO 🚀' : 'ENVIAR CONTEO 🚀 · te faltan ' + (total - n);
+  document.querySelectorAll('.sec-prog').forEach(el => {
+    const i = +el.dataset.sec;
+    const items = misProds().filter(p => p.seccion === SECS[i]);
+    const c = items.filter(p => { const st = ESTADO[p.id]; return st && st.hay !== undefined && st.hay !== null; }).length;
+    el.textContent = c + '/' + items.length;
+  });
+  aplicarFiltros();
   if (pct === 100) confeti();
+}
+
+let SOLO_FAL = false;
+function saltar(i) { const el = $('sec-' + i); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function aplicarFiltros() {
+  const q = ($('buscador').value || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  document.querySelectorAll('#lista .prod').forEach(card => {
+    const id = +card.id.replace('prod-', '');
+    const st = ESTADO[id] || {};
+    const contado = st.hay !== undefined && st.hay !== null;
+    const nombre = (card.dataset.nombre || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    let ver = nombre.includes(q);
+    if (SOLO_FAL && contado) ver = false;
+    card.style.display = ver ? '' : 'none';
+  });
+  document.querySelectorAll('#lista .sec-body').forEach(body => {
+    const visibles = [...body.querySelectorAll('.prod')].some(c => c.style.display !== 'none');
+    body.style.display = visibles ? '' : 'none';
+    const head = $('sec-' + body.dataset.sec);
+    if (head) head.style.display = visibles ? '' : 'none';
+  });
 }
 
 function confeti() {
@@ -305,6 +362,14 @@ $('btn-enviar').onclick = async () => {
   $('celeb-p').textContent = SUC + ' · ' + ROL.toUpperCase() + ' · ' + items.filter(i => i.hay !== null).length + ' productos contados.';
   $('celeb').classList.add('on');
   confeti();
+};
+
+$('buscador').addEventListener('input', aplicarFiltros);
+$('btn-faltantes').onclick = () => {
+  SOLO_FAL = !SOLO_FAL;
+  $('btn-faltantes').classList.toggle('fal', SOLO_FAL);
+  $('btn-faltantes').textContent = SOLO_FAL ? '👀 Viendo solo los que te faltan (toca para ver todos)' : '👀 Ver solo los que me faltan';
+  aplicarFiltros();
 };
 
 /* ---------- ADMIN ---------- */
