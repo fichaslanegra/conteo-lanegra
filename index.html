@@ -81,6 +81,9 @@
   .pill.on::before { content: ''; position: absolute; inset: -3px; border-radius: 99px; padding: 3px; background: conic-gradient(from var(--angulo), #1d5c38 0 52%, #39ff6a 76%, #eaffea 88%, #39ff6a 97%, #1d5c38 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; animation: ledgiro 2.6s linear infinite; pointer-events: none; }
   @keyframes ledgiro { to { --angulo: 360deg; } }
   @keyframes ledpulso { 0%, 100% { box-shadow: 0 0 10px #39ff6a33; } 50% { box-shadow: 0 0 22px #39ff6a77; } }
+  .btn-vc { width: 100%; padding: 14px; border-radius: 99px; border: 2px solid #5c4a1d; background: #3d320b; color: #ffd75e; font-weight: 900; font-size: 16.5px; letter-spacing: 1px; cursor: pointer; font-family: inherit; position: relative; margin-top: 10px; animation: ledpulso-y 2.6s ease-in-out infinite; }
+  .btn-vc::before { content: ''; position: absolute; inset: -3px; border-radius: 99px; padding: 3px; background: conic-gradient(from var(--angulo), #5c4a1d 0 52%, #ffd75e 76%, #fff7cc 88%, #ffd75e 97%, #5c4a1d 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; animation: ledgiro 2.6s linear infinite; pointer-events: none; }
+  @keyframes ledpulso-y { 0%, 100% { box-shadow: 0 0 10px #ffd75e33; } 50% { box-shadow: 0 0 22px #ffd75e77; } }
   .adm-card { background: #17171d; border: 1.5px solid #2c2c35; border-radius: 16px; padding: 15px; margin: 0 0 12px; }
   .adm-card h3 { margin: 0 0 3px; font-size: 17px; }
   .adm-card .d { color: #a89c8c; font-size: 13px; }
@@ -229,6 +232,12 @@
     <button class="pill on" id="pill-live" onclick="admSuc('Live')">LIVE</button>
   </div>
 
+  <button class="btn-vc" onclick="toggleVC()">🛒 VAMOS DE COMPRAS <span id="vc-flecha">▸</span></button>
+  <div id="vc-wrap" style="display:none;">
+    <div class="prov-tabs" id="vc-tabs"></div>
+    <div id="vc-tabla"></div>
+  </div>
+
   <div class="adm-card" id="adm-ultimos" style="margin-top:14px;"></div>
 
   <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:10px;">
@@ -239,17 +248,6 @@
   <div class="prov-tabs" id="adm-tabs"></div>
   <div class="adm-card" id="adm-compras"></div>
   <div id="adm-extras"></div>
-
-  <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:10px;">
-    <div>
-      <div class="sec-t" style="cursor:pointer;" onclick="toggleVC()">VAMOS DE COMPRAS <span id="vc-flecha">▸</span></div>
-      <p class="sec-d" style="margin:0;">Las listas finales por proveedor, con las dos sucursales lado a lado.</p>
-    </div>
-  </div>
-  <div id="vc-wrap" style="display:none;">
-    <div class="prov-tabs" id="vc-tabs"></div>
-    <div id="vc-tabla"></div>
-  </div>
 
   <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:10px;">
     <div>
