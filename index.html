@@ -681,18 +681,18 @@ function renderAlerta() {
   const urg = ADM_DATA.urgentes || {};
   const sucs = ['Cervecería', 'Live'].filter(su => (urg[su] || []).length);
   if (!sucs.length) { $('adm-alerta').innerHTML = ''; return; }
-  if (!URG_VER || !sucs.includes(URG_VER)) URG_VER = sucs.includes(ADM_SUC) ? ADM_SUC : sucs[0];
   $('adm-alerta').innerHTML = sucs.map(su => {
     const lista = urg[su];
-    const abierto = URG_VER === su;
     const grupos = [];
     lista.forEach(({ x, e }) => { let g = grupos.find(g => g.e.id === e.id); if (!g) { g = { e, items: [] }; grupos.push(g); } g.items.push(x); });
-    return '<button class="alerta-urg" onclick="verUrgente(\'' + su + '\')"><span class="sir">🚨</span> ¡LISTA URGENTE EN ' + su.toUpperCase() + '! (' + lista.length + ') ' + (abierto ? '▾' : '▸') + '</button>' +
-      (abierto ? '<div class="adm-card" style="border-color:#6e1f1f; margin-top:8px;">' + grupos.map(({ e, items }) =>
-        items.map(x => '<div class="compra-row"><div style="flex:1;"><span class="nm">' + x.nombre + '</span>' + (x.comentario ? ' <span style="color:#a89c8c;">· ' + x.comentario + '</span>' : '') + '<div style="color:#a89c8c; font-size:12.5px;">' + (ROLES_NOMBRE[e.rol] || '') + (e.creado ? ' · ' + new Date(e.creado).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }) : '') + '</div></div></div>').join('') +
-        (e.cerrada_por === 'empleado' ? '<div style="color:#ffd75e; font-weight:800; font-size:13.5px; margin:8px 0 2px;">👉 El empleado marcó YA ME ENTREGÓ — tu alarma sigue hasta que la desactives tú.</div>' : '') +
-        '<button onclick="marcarComprada(' + e.id + ')" style="width:100%; margin-top:8px; padding:12px; border:none; border-radius:12px; background:#2ea043; color:#fff; font-weight:900; font-size:15px; cursor:pointer; font-family:inherit;">✅ YA LA COMPRÉ — DESACTIVAR ALARMA</button>'
-      ).join('<div style="border-top:1px solid #26262e; margin:10px 0;"></div>') + '</div>' : '');
+    return '<div class="urg-pend" style="margin-top:12px;"><div style="font-weight:900; font-size:16.5px;"><span class="sir">🚨</span> ¡LISTA URGENTE EN ' + su.toUpperCase() + '! (' + lista.length + ')</div>' +
+      grupos.map(({ e, items }, gi) =>
+        (gi ? '<div style="border-top:1px solid #ffffff2a; margin:10px 0;"></div>' : '') +
+        items.map(x => '<div style="margin-top:5px; font-weight:800;">• ' + x.nombre + (x.comentario ? ' <span style="color:#ffd9d4;">· ' + x.comentario + '</span>' : '') + '</div>').join('') +
+        '<div style="color:#ffd9d4; font-size:12.5px; margin-top:4px;">' + (ROLES_NOMBRE[e.rol] || '') + (e.creado ? ' · ' + new Date(e.creado).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }) : '') + '</div>' +
+        (e.cerrada_por === 'empleado' ? '<div style="color:#ffd75e; font-weight:800; font-size:13.5px; margin-top:7px;">👉 El empleado marcó YA ME ENTREGÓ — tu alarma sigue hasta que la desactives tú.</div>' : '') +
+        '<button class="btn-ya" onclick="marcarComprada(' + e.id + ')">✅ YA LA COMPRÉ — DESACTIVAR ALARMA</button>'
+      ).join('') + '</div>';
   }).join('');
 }
 async function marcarComprada(id) {
