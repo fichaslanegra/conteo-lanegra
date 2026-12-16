@@ -233,12 +233,6 @@
     <button class="pill on" id="pill-live" onclick="admSuc('Live')">LIVE</button>
   </div>
 
-  <button class="btn-vc" onclick="toggleVC()">🛒 VAMOS DE COMPRAS <span id="vc-flecha">▸</span></button>
-  <div id="vc-wrap" style="display:none;">
-    <div class="prov-tabs" id="vc-tabs"></div>
-    <div id="vc-tabla"></div>
-  </div>
-
   <div class="adm-card" id="adm-ultimos" style="margin-top:14px;"></div>
 
   <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:10px;">
@@ -250,7 +244,13 @@
   <div class="adm-card" id="adm-compras"></div>
   <div id="adm-extras"></div>
 
-  <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:10px;">
+    <button class="btn-vc" onclick="toggleVC()">🛒 VAMOS DE COMPRAS <span id="vc-flecha">▸</span></button>
+  <div id="vc-wrap" style="display:none;">
+    <div class="prov-tabs" id="vc-tabs"></div>
+    <div id="vc-tabla"></div>
+  </div>
+
+<div style="display:flex; justify-content:space-between; align-items:flex-end; gap:10px;">
     <div>
       <div class="sec-t" style="cursor:pointer;" onclick="toggleProds()">Productos <span id="prods-flecha">▸</span></div>
       <p class="sec-d" style="margin:0;">Edita los productos, el stock y a qué proveedor pertenece cada uno.</p>
