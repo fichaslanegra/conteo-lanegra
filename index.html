@@ -471,6 +471,21 @@ $('btn-enviar').onclick = async () => {
 let semOff = 0, ADM_SUC = 'Live', ADM_TAB = null, ADM_DATA = { ultimos: {}, items: [] }, MP_ID = null;
 const SURT_KEY = 'conteo_surtidos_v1';
 function surtidos() { try { return JSON.parse(localStorage.getItem(SURT_KEY) || '{}'); } catch(e) { return {}; } }
+const DESC_KEY = 'conteo_descartados_v1';
+function descartados() { try { return JSON.parse(localStorage.getItem(DESC_KEY) || '{}'); } catch(e) { return {}; } }
+function descartar(id, nombre) {
+  if (!confirm('¿Quitar "' + nombre + '" de la lista de compras?\n\nNo lo vas a comprar o ya no se necesita. Lo puedes restaurar abajo.')) return;
+  const d = descartados();
+  d[ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|' + id] = true;
+  try { localStorage.setItem(DESC_KEY, JSON.stringify(d)); } catch(e) {}
+  renderCompras(); renderUltimos();
+}
+function restaurar(id) {
+  const d = descartados();
+  delete d[ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|' + id];
+  try { localStorage.setItem(DESC_KEY, JSON.stringify(d)); } catch(e) {}
+  renderCompras(); renderUltimos();
+}
 function provDe(seccion) { return (seccion || 'Otros').split('·')[0].trim(); }
 const PROV_ORDEN = ['Propollo','Mayoreo Cerveza','Cerveza Tecate','Mayoreo Verdura','Aurrerá','Extras','Limpieza','Dulcería','Mezcal','Carnicería','Salsa Herv'];
 const SUB_ORDEN = { 'VERDURA': 0, 'KILEADOS Y CONDIMENTOS': 1, 'ABARROTES': 2, 'CREMERÍA': 3, 'CAJA': 4, 'LIMPIEZA Y OTROS': 5, 'LIMPIEZA': 6 };
@@ -527,9 +542,10 @@ function renderUltimos() {
     if (!e) return '<div class="ult-row"><div><div style="font-weight:800; font-size:16px;">' + ROLES_NOMBRE[r] + '</div><div class="d">Sin envío esta semana.</div></div></div>';
     const its = ADM_DATA.items.filter(i => i.envio_id === e.id && i.producto_id);
     const prodPorId = {}; PRODS.forEach(p => prodPorId[p.id] = p);
+    const desc = descartados();
     const pendientes = its.some(i => {
       const falta = i.hay === null ? 0 : Math.max((i.debe || 0) - i.hay, 0);
-      return falta > 0 && !surt[claveBase + i.producto_id];
+      return falta > 0 && !surt[claveBase + i.producto_id] && !desc[claveBase + i.producto_id];
     });
     const f = new Date(e.creado);
     const fecha = f.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + f.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
@@ -551,7 +567,7 @@ function filasComprar() {
     const falta = i.hay === null ? 0 : Math.max(debe - i.hay, 0);
     const urg = !!i.urgente;
     return { ...i, prov: provDe(p.seccion || ''), falta, urg, surtido: !!surt[claveBase + i.producto_id] };
-  }).filter(f => f.falta > 0 && !f.surtido);
+  }).filter(f => f.falta > 0 && !f.surtido && !descartados()[claveBase + f.producto_id]);
 }
 function renderCompras() {
   const filas = filasComprar();
@@ -568,8 +584,18 @@ function renderCompras() {
     '<div style="flex:1;"><span class="nm">' + f.nombre + '</span>' + (f.urg ? ' <span class="urg">⚠️ URGE</span>' : '') +
     '<div class="dh">Debe haber ' + f.debe + ' ' + (f.unidad || '') + ' · Hay ' + (f.hay === null ? '—' : f.hay) + '</div>' +
     (f.comentario ? '<div class="cm">💬 ' + f.comentario + '</div>' : '') + '</div>' +
-    '<div class="fl"><span class="n">Faltan ' + f.falta + '</span><span class="u">' + (f.unidad || '') + '</span></div></div>'
+    '<div class="fl"><span class="n">Faltan ' + f.falta + '</span><span class="u">' + (f.unidad || '') + '</span></div>' +
+    '<button onclick="descartar(' + f.producto_id + ', \'' + f.nombre.replace(/'/g, '') + '\')" title="No lo voy a comprar" style="background:#2a1215; border:1.5px solid #6e1f1f; color:#ff8a8a; border-radius:10px; padding:8px 10px; font-size:15px; cursor:pointer;">🗑</button></div>'
   ).join('') : '<div class="vacio">Nada por comprar aquí 🎉</div>';
+  const descMap = descartados();
+  const claveB = ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|';
+  const prodPorId2 = {}; PRODS.forEach(p => prodPorId2[p.id] = p);
+  const descTab = ADM_DATA.items.filter(i => i.producto_id && descMap[claveB + i.producto_id] && provDe((prodPorId2[i.producto_id] || {}).seccion || '') === ADM_TAB)
+    .filter((v, ix, a) => a.findIndex(x => x.producto_id === v.producto_id) === ix);
+  if (descTab.length) {
+    $('adm-compras').innerHTML += '<div style="border-top:1px solid #26262e; margin-top:6px; padding-top:10px;"><div style="color:#a89c8c; font-size:13px; font-weight:800; margin-bottom:6px;">🗑 Descartados (no se compran)</div>' +
+      descTab.map(i => '<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 0;"><span style="color:#a89c8c; text-decoration:line-through;">' + i.nombre + '</span><button onclick="restaurar(' + i.producto_id + ')" style="background:#232329; color:#e8e0d2; border:1.5px solid #3a3a44; border-radius:99px; padding:5px 12px; font-weight:800; font-size:12.5px; cursor:pointer; font-family:inherit;">↩ Restaurar</button></div>').join('') + '</div>';
+  }
   const extras = ADM_DATA.items.filter(i => !i.producto_id);
   $('adm-extras').innerHTML = extras.length
     ? '<div class="adm-card"><h3>📝 Extras que pidieron</h3>' + extras.map(x => '<div class="compra-row"><div style="flex:1;"><span class="nm">' + x.nombre + '</span>' + (x.comentario ? ' <span style="color:#a89c8c;">· ' + x.comentario + '</span>' : '') + '</div></div>').join('') + '</div>'
