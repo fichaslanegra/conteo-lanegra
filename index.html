@@ -207,10 +207,7 @@ function cardHtml(p) {
   return '<div class="prod" id="prod-' + p.id + '">' +
     '<div class="nom"><span>' + p.nombre + '</span><span class="uni">' + (p.unidad || '') + '</span></div>' +
     '<div class="fila">' +
-      '<span class="chip">Debe: <b>' + debeDe(p) + '</b></span>' +
-      '<span class="chip" id="falta-' + p.id + '">Faltan: —</span>' +
-      '<span class="urge" id="urge-' + p.id + '" style="display:none;">⚠️ ¡URGE!</span>' +
-      '<span class="stepper"><button onclick="paso(' + p.id + ',-1)">−</button><input id="hay-' + p.id + '" type="number" inputmode="numeric" placeholder="Hay" oninput="cambio(' + p.id + ')"><button onclick="paso(' + p.id + ',1)">+</button></span>' +
+      '<span class="stepper" style="margin-left:0;"><button onclick="paso(' + p.id + ',-1)">−</button><input id="hay-' + p.id + '" type="number" inputmode="numeric" placeholder="Hay" oninput="cambio(' + p.id + ')"><button onclick="paso(' + p.id + ',1)">+</button></span>' +
     '</div>' +
     '<button class="btn-com" id="bc-' + p.id + '" onclick="toggleCom(' + p.id + ')">💬 Comentario</button>' +
     '<input class="com-in" id="com-' + p.id + '" placeholder="Ej. queda medio bote, vence pronto…" oninput="cambioCom(' + p.id + ')">' +
@@ -242,17 +239,10 @@ function cambioCom(id) {
 function toggleCom(id) { $('com-' + id).classList.toggle('on'); if ($('com-' + id).classList.contains('on')) $('com-' + id).focus(); }
 
 function refrescar(id) {
-  const p = PRODS.find(x => x.id === id);
   const st = ESTADO[id] || {};
-  const card = $('prod-' + id), chip = $('falta-' + id), urge = $('urge-' + id);
+  const card = $('prod-' + id);
   card.classList.remove('ok', 'urgente');
-  if (st.hay === undefined || st.hay === null) { chip.className = 'chip'; chip.textContent = 'Faltan: —'; urge.style.display = 'none'; return; }
-  const falta = Math.max(debeDe(p) - st.hay, 0);
-  chip.textContent = 'Faltan: ' + falta;
-  chip.className = 'chip ' + (falta === 0 ? 'falta-ok' : 'falta-mal');
-  const urg = falta > 0 && (esFresco(p) || st.hay <= 1);
-  urge.style.display = urg ? '' : 'none';
-  card.classList.add(falta === 0 ? 'ok' : (urg ? 'urgente' : ''));
+  if (st.hay !== undefined && st.hay !== null) card.classList.add('ok');
 }
 
 function avance() {
@@ -343,7 +333,7 @@ async function cargarAdmin() {
     const hora = f.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + f.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
     return '<div class="adm-card"><h3>' + (e.sucursal === 'Cervecería' ? '🍺' : '🎤') + ' ' + e.sucursal + ' — ' + e.rol.toUpperCase() + ' <span style="color:#a89c8c; font-size:12.5px;">' + hora + '</span></h3>' +
       '<table class="adm-tabla"><tr><th>PRODUCTO</th><th>DEBE</th><th>HAY</th><th>FALTAN</th></tr>' +
-      its.map(i => { const falta = i.hay === null ? '—' : Math.max(i.debe - i.hay, 0); return '<tr><td>' + i.nombre + (i.unidad ? ' <span style="color:#a89c8c;">(' + i.unidad + ')</span>' : '') + '</td><td>' + i.debe + '</td><td>' + (i.hay === null ? '—' : i.hay) + '</td><td>' + falta + '</td></tr>' + (i.comentario ? '<tr><td colspan="4" class="com">💬 ' + i.comentario + '</td></tr>' : ''); }).join('') +
+      its.map(i => { const falta = i.hay === null ? '—' : Math.max(i.debe - i.hay, 0); const urg = i.hay !== null && falta > 0 && (FRESCOS.includes((i.nombre || '').toUpperCase()) || i.hay <= 1); return '<tr><td>' + i.nombre + (i.unidad ? ' <span style="color:#a89c8c;">(' + i.unidad + ')</span>' : '') + '</td><td>' + i.debe + '</td><td>' + (i.hay === null ? '—' : i.hay) + '</td><td>' + (urg ? '<span class="urge">⚠️ ' + falta + '</span>' : falta) + '</td></tr>' + (i.comentario ? '<tr><td colspan="4" class="com">💬 ' + i.comentario + '</td></tr>' : ''); }).join('') +
       '</table></div>';
   }).join('');
 }
