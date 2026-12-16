@@ -184,7 +184,7 @@
     </div>
     <div class="tabs">
       <button class="tab on" id="tab-contar" onclick="verTab('contar')">Contar</button>
-      <button class="tab" id="tab-extras" onclick="verTab('extras')">Lista de compras</button>
+      <button class="tab" id="tab-extras" onclick="verTab('extras')">🚨 Lista urgente</button>
     </div>
 
     <div id="vista-contar">
@@ -196,10 +196,12 @@
     </div>
 
     <div id="vista-extras" style="display:none;">
-      <h1 style="margin-top:4px;">Lista de compras</h1>
-      <p class="sub">Agrega algo que necesites y no esté en la lista para contar. Se envía junto con tu conteo.</p>
-      <input class="extra-in" id="ex-que" placeholder="¿Qué necesitas? Ej. limones, servilletas, focos">
-      <input class="extra-in" id="ex-cant" placeholder="Cantidad. Ej. 2 kilos">
+      <h1 style="margin-top:4px;">🚨 Lista urgente</h1>
+      <p class="sub">Escribe lo que ocupes de un día para otro. Esta lista chica se puede enviar <b>SIN hacer el conteo</b>.</p>
+      <label style="display:block; font-weight:900; font-size:15px; margin:12px 0 6px;">¿Qué ocupas?</label>
+      <input class="extra-in" id="ex-que" placeholder="Ej. limones, servilletas, focos">
+      <label style="display:block; font-weight:900; font-size:15px; margin:12px 0 6px;">¿Cuánto ocupas?</label>
+      <input class="extra-in" id="ex-cant" placeholder="Ej. 2 kilos, 3 piezas, 1 caja">
       <button class="btn-negro" onclick="agregarExtra()">Agregar a la lista</button>
       <div id="extras-lista" style="margin-top:14px;"></div>
     </div>
@@ -212,10 +214,10 @@
 
 <div class="celeb" id="celeb">
   <div>
-    <div style="font-size:64px;">🎉</div>
-    <h2 style="margin:6px 0;">¡Conteo enviado!</h2>
-    <p style="color:#a89c8c;">Gracias. Ya quedó registrado.</p>
-    <button onclick="location.reload()">CONTAR OTRA VEZ</button>
+    <div style="font-size:64px;" id="celeb-emoji">🎉</div>
+    <h2 style="margin:6px 0;" id="celeb-titulo">¡Conteo enviado!</h2>
+    <p style="color:#a89c8c;" id="celeb-txt">Gracias. Ya quedó registrado.</p>
+    <button onclick="location.reload()">OTRA VEZ</button>
   </div>
 </div>
 
@@ -322,7 +324,7 @@ function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart
 function confeti() { if (window.confetti) { confetti({ particleCount: 130, spread: 75, origin: { y: .3 } }); setTimeout(() => confetti({ particleCount: 90, angle: 60, spread: 60, origin: { x: 0 } }), 200); setTimeout(() => confetti({ particleCount: 90, angle: 120, spread: 60, origin: { x: 1 } }), 350); } }
 
 /* ================= TRABAJADOR ================= */
-let SUC = null, ROL = null, PRODS = [], ESTADO = {}, EXTRAS = [];
+let SUC = null, ROL = null, PRODS = [], ESTADO = {}, EXTRAS = [], TAB_ACTUAL = 'contar';
 const params = new URLSearchParams(location.search);
 if (params.get('s') === 'cerveceria') SUC = 'Cervecería';
 if (params.get('s') === 'live') SUC = 'Live';
@@ -376,10 +378,22 @@ async function elegirRol(r) {
   verTab('contar');
 }
 function verTab(t) {
+  TAB_ACTUAL = t;
   $('tab-contar').classList.toggle('on', t === 'contar');
   $('tab-extras').classList.toggle('on', t === 'extras');
   $('vista-contar').style.display = t === 'contar' ? '' : 'none';
   $('vista-extras').style.display = t === 'extras' ? '' : 'none';
+  pintarBarra();
+}
+function pintarBarra() {
+  const b = $('btn-enviar');
+  if (!b) return;
+  if (TAB_ACTUAL === 'extras') {
+    if (EXTRAS.length) { b.classList.add('listo'); b.textContent = '🚨 ENVIAR LISTA URGENTE (' + EXTRAS.length + ')'; }
+    else { b.classList.remove('listo'); b.textContent = 'Agrega algo a la lista urgente'; }
+  } else {
+    avance();
+  }
 }
 function misProds() { return PRODS.filter(p => (p.area || 'cocina') === ROL); }
 function debeDe(p) { return SUC === 'Cervecería' ? (p.debe_cerveceria || 0) : (p.debe_live || 0); }
@@ -455,8 +469,10 @@ function avance() {
   $('prog-bar').style.width = pct + '%';
   $('prog-n').textContent = n + ' de ' + total + ' contados';
   const b = $('btn-enviar');
-  if (n === total && total > 0) { b.classList.add('listo'); b.textContent = '✅ ENVIAR CONTEO (' + n + ' de ' + total + ')'; }
-  else { b.classList.remove('listo'); b.textContent = 'Faltan ' + (total - n) + ' por contar'; }
+  if (TAB_ACTUAL === 'contar') {
+    if (n === total && total > 0) { b.classList.add('listo'); b.textContent = '✅ ENVIAR CONTEO (' + n + ' de ' + total + ')'; }
+    else { b.classList.remove('listo'); b.textContent = 'Faltan ' + (total - n) + ' por contar'; }
+  }
   if (pct === 100 && total > 0) confeti();
 }
 function agregarExtra() {
@@ -471,10 +487,30 @@ function pintarExtras() {
   $('extras-lista').innerHTML = EXTRAS.length
     ? EXTRAS.map((x, i) => '<div class="extra-row"><div><b>' + x.q + '</b>' + (x.c ? ' <span style="color:#a89c8c;">· ' + x.c + '</span>' : '') + '</div><button class="mini-btn" onclick="quitarExtra(' + i + ')">✕</button></div>').join('')
     : '<div class="vacio">Todavía no agregas nada.</div>';
+  pintarBarra();
+}
+async function enviarUrgente() {
+  if (!EXTRAS.length) { alert('Agrega primero lo que necesitas a la lista urgente.'); return; }
+  const b = $('btn-enviar');
+  b.textContent = 'ENVIANDO…';
+  const { data: env, error } = await sb.from('conteo_envios').insert({ sucursal: SUC, rol: ROL, semana: ymd(lunesDe(new Date())), tipo: 'urgente' }).select().single();
+  if (error) { alert('Error al enviar: ' + error.message); pintarBarra(); return; }
+  const items = EXTRAS.map(x => ({ envio_id: env.id, producto_id: null, nombre: x.q, unidad: '', debe: 0, hay: null, comentario: x.c || null, urgente: true }));
+  const { error: e2 } = await sb.from('conteo_items').insert(items);
+  if (e2) { alert('Error al guardar: ' + e2.message); pintarBarra(); return; }
+  EXTRAS = [];
+  guardarDraft();
+  pintarExtras();
+  $('celeb-emoji').textContent = '🚨';
+  $('celeb-titulo').textContent = '¡Lista urgente enviada!';
+  $('celeb-txt').textContent = 'Ya quedó registrada, sin hacer el conteo.';
+  $('celeb').classList.add('on');
+  confeti();
 }
 
 $('btn-enviar').onclick = async () => {
   if (!SUC || !ROL) return;
+  if (TAB_ACTUAL === 'extras') { await enviarUrgente(); return; }
   const faltan = misProds().filter(p => { const s = ESTADO[p.id]; return !s || s.hay === undefined || s.hay === null; });
   if (faltan.length) {
     alert('⛔ Te faltan ' + faltan.length + ' productos por contar. Hay que contar TODO antes de enviar.');
@@ -485,7 +521,7 @@ $('btn-enviar').onclick = async () => {
   }
   const b = $('btn-enviar');
   b.textContent = 'ENVIANDO…';
-  const { data: env, error } = await sb.from('conteo_envios').insert({ sucursal: SUC, rol: ROL, semana: ymd(lunesDe(new Date())) }).select().single();
+  const { data: env, error } = await sb.from('conteo_envios').insert({ sucursal: SUC, rol: ROL, semana: ymd(lunesDe(new Date())), tipo: 'conteo' }).select().single();
   if (error) { alert('Error al enviar: ' + error.message); b.textContent = 'Reintentar'; return; }
   const items = misProds().map(p => { const s = ESTADO[p.id] || {}; return { envio_id: env.id, producto_id: p.id, nombre: p.nombre, unidad: p.unidad, debe: debeDe(p), hay: s.hay, comentario: s.com || null, urgente: !!s.urge }; });
   EXTRAS.forEach(x => items.push({ envio_id: env.id, producto_id: null, nombre: x.q, unidad: '', debe: 0, hay: null, comentario: x.c || null, urgente: false }));
@@ -557,9 +593,10 @@ async function cargarAdmin() {
   const { data: envs } = await sb.from('conteo_envios').select('*').eq('semana', ymd(ini)).order('creado', { ascending: false });
   const lista = (envs || []).filter(e => e.sucursal === ADM_SUC);
   const ultimos = {};
-  lista.forEach(e => { if (!ultimos[e.rol]) ultimos[e.rol] = e; });
+  lista.forEach(e => { if (e.tipo !== 'urgente' && !ultimos[e.rol]) ultimos[e.rol] = e; });
   ADM_DATA.ultimos = ultimos;
-  const ids = Object.values(ultimos).map(e => e.id);
+  ADM_DATA.envios = lista;
+  const ids = lista.map(e => e.id);
   let items = [];
   if (ids.length) {
     const { data } = await sb.from('conteo_items').select('*').in('envio_id', ids).order('id');
@@ -633,8 +670,14 @@ function renderCompras() {
       descTab.map(i => '<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 0;"><span style="color:#a89c8c; text-decoration:line-through;">' + i.nombre + '</span><button onclick="restaurar(' + i.producto_id + ')" style="background:#232329; color:#e8e0d2; border:1.5px solid #3a3a44; border-radius:99px; padding:5px 12px; font-weight:800; font-size:12.5px; cursor:pointer; font-family:inherit;">↩ Restaurar</button></div>').join('') + '</div>';
   }
   const extras = ADM_DATA.items.filter(i => !i.producto_id);
+  const envDe = {};
+  (ADM_DATA.envios || []).forEach(e => envDe[e.id] = e);
   $('adm-extras').innerHTML = extras.length
-    ? '<div class="adm-card"><h3>📝 Extras que pidieron</h3>' + extras.map(x => '<div class="compra-row"><div style="flex:1;"><span class="nm">' + x.nombre + '</span>' + (x.comentario ? ' <span style="color:#a89c8c;">· ' + x.comentario + '</span>' : '') + '</div></div>').join('') + '</div>'
+    ? '<div class="adm-card"><h3>📝 Extras / 🚨 Urgentes que pidieron</h3>' + extras.map(x => {
+        const e = envDe[x.envio_id] || {};
+        const hora = e.creado ? new Date(e.creado).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }) : '';
+        return '<div class="compra-row"><div style="flex:1;">' + (x.urgente ? '<span style="color:#ff8a8a; font-weight:900;">🚨 URGENTE</span> · ' : '') + '<span class="nm">' + x.nombre + '</span>' + (x.comentario ? ' <span style="color:#a89c8c;">· ' + x.comentario + '</span>' : '') + '<div style="color:#a89c8c; font-size:12.5px;">' + (ROLES_NOMBRE[e.rol] || '') + (hora ? ' · ' + hora : '') + '</div></div></div>';
+      }).join('') + '</div>'
     : '';
 }
 function admTab(n) { ADM_TAB = n; renderCompras(); renderProductos(); }
@@ -770,7 +813,7 @@ async function cargarVC() {
   VC_SEM = ymd(ini);
   const { data: envs } = await sb.from('conteo_envios').select('*').eq('semana', VC_SEM).order('creado', { ascending: false });
   const ult = {};
-  (envs || []).forEach(e => { const k = e.sucursal + '|' + e.rol; if (!ult[k]) ult[k] = e; });
+  (envs || []).forEach(e => { if (e.tipo === 'urgente') return; const k = e.sucursal + '|' + e.rol; if (!ult[k]) ult[k] = e; });
   const sucDe = {}; Object.values(ult).forEach(e => sucDe[e.id] = e.sucursal);
   let items = [];
   const ids = Object.values(ult).map(e => e.id);
