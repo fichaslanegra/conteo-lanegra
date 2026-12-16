@@ -127,6 +127,21 @@
   .compra-row .fl .n { color: #ffd75e; font-weight: 900; font-size: 16.5px; display: block; }
   .compra-row .fl .u { color: #a89c8c; font-size: 12.5px; }
   .compra-row .dh { color: #a89c8c; font-size: 13px; margin-top: 1px; }
+  .vc-card { background: #101014; border: 1px solid #26262e; border-radius: 16px; padding: 14px 10px; margin-top: 10px; overflow-x: auto; }
+  .vc-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .vc-head .divi { width: 2px; align-self: stretch; background: #f3ead9; opacity: .85; border-radius: 2px; }
+  .vc-title { text-align: center; font-weight: 900; font-size: 19px; margin: 10px 0 2px; letter-spacing: .5px; }
+  .vc-legend { text-align: center; color: #a89c8c; font-size: 11.5px; margin-bottom: 10px; }
+  table.vc { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 540px; }
+  table.vc th, table.vc td { padding: 5px 4px; text-align: center; color: #e8e0d2; }
+  table.vc td.prod { text-align: left; font-weight: 800; color: #fff; }
+  table.vc .h-cerv { background: #f7941d; color: #111; font-weight: 900; border-radius: 6px; }
+  table.vc .h-live { background: #1fae62; color: #fff; font-weight: 900; border-radius: 6px; }
+  table.vc .sub-h { color: #a89c8c; font-size: 10.5px; font-weight: 800; }
+  table.vc .sec-row td { background: #3a2f10; color: #ffd75e; font-weight: 900; text-align: center; letter-spacing: 2px; font-size: 11.5px; }
+  table.vc .falta-c { color: #ffb25e; font-weight: 900; }
+  table.vc .falta-l { color: #5eead4; font-weight: 900; }
+  .circ { border: 2px solid #ffd75e; border-radius: 50%; padding: 0 6px; display: inline-block; min-width: 24px; }
 </style>
 </head>
 <body>
@@ -224,6 +239,17 @@
   <div class="prov-tabs" id="adm-tabs"></div>
   <div class="adm-card" id="adm-compras"></div>
   <div id="adm-extras"></div>
+
+  <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:10px;">
+    <div>
+      <div class="sec-t" style="cursor:pointer;" onclick="toggleVC()">VAMOS DE COMPRAS <span id="vc-flecha">▸</span></div>
+      <p class="sec-d" style="margin:0;">Las listas finales por proveedor, con las dos sucursales lado a lado.</p>
+    </div>
+  </div>
+  <div id="vc-wrap" style="display:none;">
+    <div class="prov-tabs" id="vc-tabs"></div>
+    <div id="vc-tabla"></div>
+  </div>
 
   <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:10px;">
     <div>
@@ -478,7 +504,7 @@ function descartar(id, nombre, btn) {
   if (DESC_ARMADO !== id) {
     DESC_ARMADO = id;
     if (btn) { btn.textContent = '¿Quitar?'; btn.style.background = '#6e1f1f'; btn.style.color = '#fff'; }
-    setTimeout(() => { if (DESC_ARMADO === id) { DESC_ARMADO = null; renderCompras(); } }, 3500);
+    setTimeout(() => { if (DESC_ARMADO === id) { DESC_ARMADO = null; renderCompras(); } }, 6000);
     return;
   }
   DESC_ARMADO = null;
@@ -712,6 +738,95 @@ $('mp-quitar').onclick = async () => {
   cargarAdmin();
 };
 
+/* ---------- VAMOS DE COMPRAS (listas finales) ---------- */
+let VC_ABIERTO = false, VC_TAB = null, VC = null, VC_SEM = '';
+const FRESCOS_VC = ['AGUACATE','CEBOLLA BLANCA','CEBOLLA MORADA','JITOMATE','LIMÓN','LIMON','LECHUGA','NARANJA','PAPA','PEPINO','PIÑA','PINA','ZANAHORIA','CILANTRO','CHILE VERDE','TOMATE'];
+async function toggleVC() {
+  VC_ABIERTO = !VC_ABIERTO;
+  $('vc-wrap').style.display = VC_ABIERTO ? '' : 'none';
+  $('vc-flecha').textContent = VC_ABIERTO ? '▾' : '▸';
+  if (VC_ABIERTO) { await cargarVC(); renderVC(); }
+}
+async function cargarVC() {
+  if (!PRODS.length) { const { data } = await sb.from('conteo_productos').select('*').order('orden'); PRODS = data || []; }
+  const ini = lunesDe(new Date()); ini.setDate(ini.getDate() + semOff * 7);
+  VC_SEM = ymd(ini);
+  const { data: envs } = await sb.from('conteo_envios').select('*').eq('semana', VC_SEM).order('creado', { ascending: false });
+  const ult = {};
+  (envs || []).forEach(e => { const k = e.sucursal + '|' + e.rol; if (!ult[k]) ult[k] = e; });
+  const sucDe = {}; Object.values(ult).forEach(e => sucDe[e.id] = e.sucursal);
+  let items = [];
+  const ids = Object.values(ult).map(e => e.id);
+  if (ids.length) { const { data } = await sb.from('conteo_items').select('*').in('envio_id', ids).order('id'); items = data || []; }
+  VC = { items, sucDe };
+}
+function vcFilas(prov) {
+  if (!VC) return [];
+  const prodPorId = {}; PRODS.forEach(p => prodPorId[p.id] = p);
+  const surt = surtidos(), desc = descartados();
+  const claveSem = ymd(lunesDe(new Date()));
+  const porProd = {};
+  VC.items.forEach(i => {
+    if (!i.producto_id) return;
+    const p = prodPorId[i.producto_id];
+    if (!p || provDe(p.seccion || '') !== prov) return;
+    (porProd[i.producto_id] = porProd[i.producto_id] || {})[VC.sucDe[i.envio_id]] = i;
+  });
+  const filas = [];
+  Object.entries(porProd).forEach(([pid, m]) => {
+    const p = prodPorId[pid];
+    const celda = suc => {
+      const it = m[suc];
+      const excluido = !!(surt[claveSem + '|' + suc + '|' + pid] || desc[claveSem + '|' + suc + '|' + pid]);
+      if (!it) {
+        const debe = suc === 'Cervecería' ? (p.debe_cerveceria || 0) : (p.debe_live || 0);
+        return { debe, hay: null, falta: 0 };
+      }
+      const debe = it.debe || 0;
+      return { debe, hay: it.hay, falta: excluido ? 0 : Math.max(debe - (it.hay === null ? 0 : it.hay), 0) };
+    };
+    const C = celda('Cervecería'), L = celda('Live');
+    if (C.falta > 0 || L.falta > 0) filas.push({ p, C, L });
+  });
+  return filas;
+}
+function vcTab(n) { VC_TAB = n; renderVC(); }
+function renderVC() {
+  const nombres = proveedoresCatalogo();
+  const conteos = {};
+  nombres.forEach(n => conteos[n] = vcFilas(n).length);
+  if (!VC_TAB || !nombres.includes(VC_TAB)) VC_TAB = nombres.find(n => conteos[n] > 0) || nombres[0];
+  $('vc-tabs').innerHTML = nombres.map(n => '<button class="ptab' + (n === VC_TAB ? ' on' : '') + '" onclick="vcTab(\'' + n.replace(/'/g, '') + '\')">' + n + (conteos[n] ? '<span class="n">' + conteos[n] + '</span>' : '') + '</button>').join('');
+  const filas = vcFilas(VC_TAB);
+  if (!filas.length) { $('vc-tabla').innerHTML = '<div class="vacio">Nada por comprar en ' + VC_TAB + ' 🎉</div>'; return; }
+  const SUB_ORD = ['VERDURA','KILEADOS Y CONDIMENTOS','ABARROTES','CREMERÍA','LIMPIEZA Y OTROS','CAJA','LIMPIEZA'];
+  const grupos = {};
+  filas.forEach(f => { const sub = (f.p.seccion || '').split('·')[1]?.trim() || ''; (grupos[sub] = grupos[sub] || []).push(f); });
+  const claves = Object.keys(grupos).sort((a, b) => {
+    const ia = SUB_ORD.indexOf(a), ib = SUB_ORD.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+  const celdaHtml = (c, clase, nombre) => {
+    const urg = c.falta > 0 && ((c.hay !== null && c.hay <= 1) || FRESCOS_VC.includes(nombre.toUpperCase()));
+    const f = urg ? '<span class="circ">' + c.falta + '</span>' : String(c.falta);
+    return '<td>' + c.debe + '</td><td>' + (c.hay === null ? '—' : c.hay) + '</td><td class="' + clase + '">' + f + '</td>';
+  };
+  let cuerpo = '';
+  claves.forEach(sub => {
+    if (sub) cuerpo += '<tr class="sec-row"><td colspan="7">— ' + sub + ' —</td></tr>';
+    grupos[sub].slice().sort((a, b) => a.p.nombre.localeCompare(b.p.nombre)).forEach(f => {
+      cuerpo += '<tr><td class="prod">' + f.p.nombre + ' <span style="color:#a89c8c; font-weight:600;">(' + (f.p.unidad || '') + ')</span></td>' + celdaHtml(f.C, 'falta-c', f.p.nombre) + celdaHtml(f.L, 'falta-l', f.p.nombre) + '</tr>';
+    });
+  });
+  $('vc-tabla').innerHTML = '<div class="vc-card">' +
+    '<div class="vc-head"><img src="' + ASSETS + 'logo_cerveceria.png" style="height:30px;"><span class="divi"></span><img src="' + ASSETS + 'logo_live.png" style="height:36px;"></div>' +
+    '<div class="vc-title">PEDIDO · ' + VC_TAB.toUpperCase() + '</div>' +
+    '<div class="vc-legend">DEBE = lo que debe haber · HAY = lo que contaron · FALTA = lo que compras</div>' +
+    '<table class="vc"><tr><th style="text-align:left;">PRODUCTO</th><th colspan="3" class="h-cerv">CERVECERÍA</th><th colspan="3" class="h-live">LIVE</th></tr>' +
+    '<tr><th></th><th class="sub-h">DEBE</th><th class="sub-h">HAY</th><th class="sub-h">FALTA</th><th class="sub-h">DEBE</th><th class="sub-h">HAY</th><th class="sub-h">FALTA</th></tr>' +
+    cuerpo + '</table></div>';
+}
+
 /* ---------- PESTAÑAS (proveedores) ---------- */
 let MT_NUEVA = false;
 function abrirModalTab(nueva) {
@@ -775,8 +890,8 @@ if (params.has('admin')) {
   $('vista-conteo').style.display = 'none';
   $('vista-admin').style.display = '';
   pintarMarca();
-  $('sem-antes').onclick = () => { semOff--; cargarAdmin(); };
-  $('sem-despues').onclick = () => { semOff++; cargarAdmin(); };
+  $('sem-antes').onclick = () => { semOff--; cargarAdmin(); if (VC_ABIERTO) cargarVC().then(renderVC); };
+  $('sem-despues').onclick = () => { semOff++; cargarAdmin(); if (VC_ABIERTO) cargarVC().then(renderVC); };
   cargarAdmin();
 } else {
   mostrarSuc();
