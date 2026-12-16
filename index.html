@@ -130,14 +130,14 @@
   .compra-row .fl .n { color: #ffd75e; font-weight: 900; font-size: 16.5px; display: block; }
   .compra-row .fl .u { color: #a89c8c; font-size: 12.5px; }
   .compra-row .dh { color: #a89c8c; font-size: 13px; margin-top: 1px; }
-  .vc-card { background: #101014; border: 1px solid #26262e; border-radius: 16px; padding: 14px 10px; margin-top: 10px; overflow-x: auto; }
+  .vc-card { background: #101014; border: 1px solid #26262e; border-radius: 16px; padding: 12px 6px; margin-top: 10px; }
   .vc-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
   .vc-head .divi { width: 2px; align-self: stretch; background: #f3ead9; opacity: .85; border-radius: 2px; }
-  .vc-title { text-align: center; font-weight: 900; font-size: 19px; margin: 10px 0 2px; letter-spacing: .5px; }
+  .vc-title { text-align: center; font-weight: 900; font-size: 16px; margin: 10px 0 2px; letter-spacing: .3px; }
   .vc-legend { text-align: center; color: #a89c8c; font-size: 11.5px; margin-bottom: 10px; }
-  table.vc { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 540px; }
-  table.vc th, table.vc td { padding: 5px 4px; text-align: center; color: #e8e0d2; }
-  table.vc td.prod { text-align: left; font-weight: 800; color: #fff; }
+  table.vc { width: 100%; border-collapse: collapse; font-size: 11.5px; table-layout: fixed; }
+  table.vc th, table.vc td { padding: 4px 2px; text-align: center; color: #e8e0d2; }
+  table.vc td.prod { text-align: left; font-weight: 800; color: #fff; overflow-wrap: break-word; }
   table.vc .h-cerv { background: #f7941d; color: #111; font-weight: 900; border-radius: 6px; }
   table.vc .h-live { background: #1fae62; color: #fff; font-weight: 900; border-radius: 6px; }
   table.vc .sub-h { color: #a89c8c; font-size: 10.5px; font-weight: 800; }
@@ -820,7 +820,7 @@ function renderVC() {
     '<div class="vc-head"><img src="' + ASSETS + 'logo_cerveceria.png" style="height:30px;"><span class="divi"></span><img src="' + ASSETS + 'logo_live.png" style="height:36px;"></div>' +
     '<div class="vc-title">PEDIDO · ' + VC_TAB.toUpperCase() + '</div>' +
     '<div class="vc-legend">DEBE = lo que debe haber · HAY = lo que contaron · FALTA = lo que compras</div>' +
-    '<table class="vc"><tr><th style="text-align:left;">PRODUCTO</th><th colspan="3" class="h-cerv">CERVECERÍA</th><th colspan="3" class="h-live">LIVE</th></tr>' +
+    '<table class="vc"><colgroup><col style="width:34%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"></colgroup><tr><th style="text-align:left;">PRODUCTO</th><th colspan="3" class="h-cerv">CERVECERÍA</th><th colspan="3" class="h-live">LIVE</th></tr>' +
     '<tr><th></th><th class="sub-h">DEBE</th><th class="sub-h">HAY</th><th class="sub-h">FALTA</th><th class="sub-h">DEBE</th><th class="sub-h">HAY</th><th class="sub-h">FALTA</th></tr>' +
     cuerpo + '</table></div>';
 }
