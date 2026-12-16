@@ -146,6 +146,9 @@
   table.vc .falta-l { color: #5eead4; font-weight: 900; }
   .circ { border: 2px solid #ffd75e; border-radius: 50%; padding: 0 6px; display: inline-block; min-width: 24px; }
   .btn-dl { width: 100%; padding: 13px; border: none; border-radius: 14px; background: #ffd75e; color: #111; font-weight: 900; font-size: 15.5px; cursor: pointer; font-family: inherit; margin-top: 10px; }
+  table.vc tr { cursor: pointer; }
+  table.vc tr.en-carr td { opacity: .5; }
+  table.vc tr.en-carr td.prod { opacity: 1; color: #ff8a8a; text-decoration: line-through; text-decoration-color: #ff3b30; text-decoration-thickness: 3px; }
 </style>
 </head>
 <body>
@@ -804,6 +807,15 @@ function vcFilas(prov) {
   return filas;
 }
 function vcTab(n) { VC_TAB = n; renderVC(); }
+const CARR_KEY = 'conteo_carrito_v1';
+function carrito() { try { return JSON.parse(localStorage.getItem(CARR_KEY) || '{}'); } catch(e) { return {}; } }
+function vcToggleCarrito(pid) {
+  const c = carrito();
+  const k = VC_SEM + '|' + VC_TAB + '|' + pid;
+  if (c[k]) delete c[k]; else c[k] = true;
+  try { localStorage.setItem(CARR_KEY, JSON.stringify(c)); } catch(e) {}
+  renderVC();
+}
 function vcGruposDe(filas) {
   const SUB_ORD = ['VERDURA','KILEADOS Y CONDIMENTOS','ABARROTES','CREMERÍA','LIMPIEZA Y OTROS','CAJA','LIMPIEZA'];
   const grupos = {};
@@ -923,16 +935,19 @@ function renderVC() {
     return '<td>' + c.debe + '</td><td>' + (c.hay === null ? '—' : c.hay) + '</td><td class="' + clase + '">' + f + '</td>';
   };
   let cuerpo = '';
+  const carr = carrito();
   grupos.forEach(g => {
     if (g.sub) cuerpo += '<tr class="sec-row"><td colspan="7">— ' + g.sub + ' —</td></tr>';
     g.filas.forEach(f => {
-      cuerpo += '<tr><td class="prod">' + f.p.nombre + ' <span style="color:#a89c8c; font-weight:600;">(' + (f.p.unidad || '') + ')</span></td>' + celdaHtml(f.C, 'falta-c', f.p.nombre) + celdaHtml(f.L, 'falta-l', f.p.nombre) + '</tr>';
+      const enCarr = !!carr[VC_SEM + '|' + VC_TAB + '|' + f.p.id];
+      cuerpo += '<tr' + (enCarr ? ' class="en-carr"' : '') + ' onclick="vcToggleCarrito(' + f.p.id + ')"><td class="prod">' + f.p.nombre + ' <span style="color:#a89c8c; font-weight:600;">(' + (f.p.unidad || '') + ')</span></td>' + celdaHtml(f.C, 'falta-c', f.p.nombre) + celdaHtml(f.L, 'falta-l', f.p.nombre) + '</tr>';
     });
   });
   $('vc-tabla').innerHTML = '<div class="vc-card">' +
     '<div class="vc-head"><img src="' + ASSETS + 'logo_cerveceria.png" style="height:30px;"><span class="divi"></span><img src="' + ASSETS + 'logo_live.png" style="height:36px;"></div>' +
     '<div class="vc-title">PEDIDO · ' + VC_TAB.toUpperCase() + '</div>' +
     '<div class="vc-legend">DEBE = lo que debe haber · HAY = lo que contaron · FALTA = lo que compras</div>' +
+    '<div class="vc-legend" style="margin-top:-6px;">Toca un producto para tacharlo cuando ya lo tengas en el carrito 🛒</div>' +
     '<table class="vc"><colgroup><col style="width:34%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"></colgroup><tr><th style="text-align:left;">PRODUCTO</th><th colspan="3" class="h-cerv">CERVECERÍA</th><th colspan="3" class="h-live">LIVE</th></tr>' +
     '<tr><th></th><th class="sub-h">DEBE</th><th class="sub-h">HAY</th><th class="sub-h">FALTA</th><th class="sub-h">DEBE</th><th class="sub-h">HAY</th><th class="sub-h">FALTA</th></tr>' +
     cuerpo + '</table></div>' +
