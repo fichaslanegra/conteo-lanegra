@@ -414,6 +414,20 @@ let semOff = 0, ADM_SUC = 'Live', ADM_TAB = null, ADM_DATA = { ultimos: {}, item
 const SURT_KEY = 'conteo_surtidos_v1';
 function surtidos() { try { return JSON.parse(localStorage.getItem(SURT_KEY) || '{}'); } catch(e) { return {}; } }
 function provDe(seccion) { return (seccion || 'Otros').split('·')[0].trim(); }
+const PROV_ORDEN = ['Propollo','Mayoreo Cerveza','Cerveza Tecate','Mayoreo Verdura','Aurrerá','Extras','San Sebastián','Dulcería','Mezcal','Carnicería','Salsa Herv'];
+const SUB_ORDEN = { 'VERDURA': 0, 'KILEADOS Y CONDIMENTOS': 1, 'ABARROTES': 2, 'CREMERÍA': 3, 'CAJA': 4, 'LIMPIEZA Y OTROS': 5, 'LIMPIEZA': 6 };
+function cmpProd(a, b) {
+  const sa = (a.seccion || '').split('·')[1] || '', sb = (b.seccion || '').split('·')[1] || '';
+  const d = (SUB_ORDEN[sa.trim()] ?? 9) - (SUB_ORDEN[sb.trim()] ?? 9);
+  return d !== 0 ? d : (a.nombre || '').localeCompare(b.nombre || '');
+}
+function proveedoresCatalogo() {
+  const set = [...new Set(PRODS.filter(p => p.activo !== false).map(p => provDe(p.seccion)))];
+  return set.sort((a, b) => {
+    const ia = PROV_ORDEN.indexOf(a), ib = PROV_ORDEN.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
+  });
+}
 
 async function cargarAdmin() {
   if (!PRODS.length) {
@@ -473,10 +487,10 @@ function renderCompras() {
   const filas = filasComprar();
   const provs = {};
   filas.forEach(f => { (provs[f.prov] = provs[f.prov] || []).push(f); });
-  const nombres = Object.keys(provs).sort();
-  if (!ADM_TAB || !provs[ADM_TAB]) ADM_TAB = nombres[0] || null;
-  $('adm-tabs').innerHTML = nombres.map(n => '<button class="ptab' + (n === ADM_TAB ? ' on' : '') + '" onclick="admTab(\'' + n.replace(/'/g, '') + '\')">' + n + '<span class="n">' + provs[n].length + '</span></button>').join('');
-  const fs = ADM_TAB ? (provs[ADM_TAB] || []) : [];
+  const nombres = proveedoresCatalogo();
+  if (!ADM_TAB || !nombres.includes(ADM_TAB)) ADM_TAB = nombres[0] || null;
+  $('adm-tabs').innerHTML = nombres.map(n => '<button class="ptab' + (n === ADM_TAB ? ' on' : '') + '" onclick="admTab(\'' + n.replace(/'/g, '') + '\')">' + n + ((provs[n] || []).length ? '<span class="n">' + provs[n].length + '</span>' : '') + '</button>').join('');
+  const fs = (ADM_TAB ? (provs[ADM_TAB] || []) : []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
   $('adm-compras').innerHTML = fs.length ? fs.map(f =>
     '<div class="compra-row"><input type="checkbox" class="chk-surt" value="' + f.producto_id + '">' +
     '<div style="flex:1;"><span class="nm">' + f.nombre + '</span>' + (f.urg ? ' <span class="urg">⚠️ URGE</span>' : '') +
@@ -508,7 +522,7 @@ function renderProductos() {
   const hayDe = {};
   ADM_DATA.items.forEach(i => { if (i.producto_id) hayDe[i.producto_id] = i.hay; });
   const activos = PRODS.filter(p => p.activo !== false);
-  const lista = ADM_TAB ? activos.filter(p => provDe(p.seccion) === ADM_TAB) : activos;
+  const lista = (ADM_TAB ? activos.filter(p => provDe(p.seccion) === ADM_TAB) : activos).slice().sort(cmpProd);
   $('adm-productos').innerHTML = lista.length ? lista.map(p => {
     const debe = ADM_SUC === 'Cervecería' ? (p.debe_cerveceria || 0) : (p.debe_live || 0);
     const hay = hayDe[p.id];
