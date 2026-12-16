@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conteo semanal — LANEGRA</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0d0d11; color: #f2ede6; min-height: 100vh; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px 12px 120px; }
+  header.hero { text-align: center; padding: 22px 10px 8px; }
+  header.hero h1 { font-size: 27px; font-weight: 900; letter-spacing: .5px; background: linear-gradient(90deg,#f7941d,#ffd75e,#1d9d74); -webkit-background-clip: text; background-clip: text; color: transparent; animation: brillo 3s linear infinite; background-size: 200% 100%; }
+  @keyframes brillo { 0%{background-position:0% 0} 100%{background-position:200% 0} }
+  header.hero p { color: #a89c8c; font-size: 13.5px; margin-top: 4px; }
+  .paso-t { font-size: 13px; font-weight: 800; color: #ffd75e; letter-spacing: 1px; margin: 18px 2px 8px; }
+  .opts { display: flex; gap: 10px; }
+  .opt { flex: 1; padding: 16px 8px; border-radius: 16px; border: 2px solid #2c2c34; background: #17171d; color: #f2ede6; font-size: 16.5px; font-weight: 800; cursor: pointer; transition: transform .15s, border-color .15s, background .15s; text-align: center; }
+  .opt small { display: block; font-weight: 600; font-size: 12px; color: #a89c8c; margin-top: 3px; }
+  .opt:active { transform: scale(.96); }
+  .opt.sel-cerv { border-color: #f7941d; background: #2a1c08; box-shadow: 0 0 18px #f7941d44; }
+  .opt.sel-live { border-color: #1d9d74; background: #07231a; box-shadow: 0 0 18px #1d9d7444; }
+  .opt.sel-rol { border-color: #ffd75e; background: #26200a; box-shadow: 0 0 18px #ffd75e33; }
+  .prog-wrap { position: sticky; top: 0; z-index: 30; background: #0d0d11ee; backdrop-filter: blur(6px); padding: 12px 2px 10px; margin-top: 14px; display: none; }
+  .prog-wrap.on { display: block; animation: bajar .3s ease; }
+  @keyframes bajar { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .prog-txt { display: flex; justify-content: space-between; font-size: 13.5px; font-weight: 700; color: #e8e0d2; margin-bottom: 6px; }
+  .prog-txt b { color: #ffd75e; }
+  .bar { height: 14px; background: #232329; border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg,#f7941d,#ffd75e,#1d9d74); transition: width .35s ease; }
+  .sec-head { margin: 22px 2px 10px; padding: 10px 14px; border-radius: 12px; background: linear-gradient(90deg,#1e6b34,#14532a); font-weight: 900; font-size: 16px; letter-spacing: .6px; display: flex; justify-content: space-between; align-items: center; animation: entrar .3s ease both; }
+  .sec-head span { font-size: 12.5px; font-weight: 700; color: #ffe9b0; }
+  @keyframes entrar { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .prod { background: #17171d; border: 1.5px solid #2c2c34; border-radius: 16px; padding: 12px; margin-bottom: 10px; animation: entrar .3s ease both; transition: border-color .2s; }
+  .prod.ok { border-color: #1d9d74; }
+  .prod.urgente { border-color: #ffd75e; }
+  .prod .nom { font-size: 16.5px; font-weight: 800; display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .prod .nom .uni { font-size: 12px; color: #a89c8c; font-weight: 600; white-space: nowrap; margin-top: 3px; }
+  .fila { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .chip { font-size: 12.5px; font-weight: 800; padding: 6px 10px; border-radius: 99px; background: #232329; color: #e8e0d2; white-space: nowrap; }
+  .chip b { color: #ffd75e; }
+  .chip.falta-ok { background: #0d2e21; color: #5eead4; }
+  .chip.falta-mal { background: #3a0d12; color: #fda4af; }
+  .urge { font-size: 12px; font-weight: 900; color: #111; background: #ffd75e; padding: 6px 10px; border-radius: 99px; animation: pulso 1s ease infinite; white-space: nowrap; }
+  @keyframes pulso { 0%,100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+  .stepper { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+  .stepper button { width: 42px; height: 42px; border-radius: 12px; border: none; background: #2c2c34; color: #fff; font-size: 22px; font-weight: 900; cursor: pointer; transition: transform .1s; }
+  .stepper button:active { transform: scale(.9); }
+  .stepper input { width: 62px; height: 42px; border-radius: 12px; border: 2px solid #3a3a44; background: #0d0d11; color: #fff; font-size: 18px; font-weight: 800; text-align: center; }
+  .btn-com { margin-top: 10px; background: none; border: 1.5px dashed #3a3a44; color: #a89c8c; border-radius: 10px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .btn-com.con { border-style: solid; border-color: #ffd75e; color: #ffd75e; }
+  .com-in { display: none; width: 100%; margin-top: 8px; background: #0d0d11; border: 1.5px solid #3a3a44; border-radius: 10px; color: #fff; padding: 10px; font-size: 14.5px; font-family: inherit; }
+  .com-in.on { display: block; }
+  #btn-enviar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; width: min(600px, calc(100% - 24px)); padding: 17px; border: none; border-radius: 16px; background: linear-gradient(90deg,#f7941d,#e8590c); color: #fff; font-size: 18px; font-weight: 900; cursor: pointer; box-shadow: 0 8px 30px #000a; display: none; z-index: 40; }
+  #btn-enviar.on { display: block; animation: bajar .3s ease; }
+  #btn-enviar.listo { background: linear-gradient(90deg,#1d9d74,#0f766e); animation: pulso 1.2s ease infinite; }
+  .celeb { position: fixed; inset: 0; background: #0d0d11f2; z-index: 60; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+  .celeb.on { display: flex; }
+  .celeb .caja { animation: entrar .4s ease both; }
+  .celeb h2 { font-size: 30px; font-weight: 900; margin-bottom: 8px; }
+  .celeb p { color: #a89c8c; margin-bottom: 20px; }
+  .celeb button { padding: 14px 26px; border-radius: 14px; border: none; background: #1d9d74; color: #fff; font-size: 16px; font-weight: 900; cursor: pointer; }
+  .confeti { position: fixed; top: -12px; z-index: 61; font-size: 18px; animation: caer linear forwards; pointer-events: none; }
+  @keyframes caer { to { transform: translateY(105vh) rotate(560deg); } }
+  .vacio { color: #a89c8c; text-align: center; padding: 26px 10px; font-size: 14.5px; }
+  /* admin */
+  .adm-card { background: #17171d; border: 1.5px solid #2c2c34; border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .adm-card h3 { font-size: 16px; margin-bottom: 8px; }
+  .adm-tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .adm-tabla th { text-align: right; color: #a89c8c; font-size: 11.5px; padding: 4px 3px; }
+  .adm-tabla th:first-child { text-align: left; }
+  .adm-tabla td { text-align: right; padding: 5px 3px; border-top: 1px solid #232329; }
+  .adm-tabla td:first-child { text-align: left; }
+  .adm-tabla .com { color: #ffd75e; font-size: 12.5px; text-align: left; }
+  .sem-nav { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 14px 0; }
+  .sem-nav button { background: #232329; color: #fff; border: none; border-radius: 10px; padding: 9px 14px; font-weight: 800; cursor: pointer; }
+  .mini-form input, .mini-form select { width: 100%; background: #0d0d11; border: 1.5px solid #3a3a44; border-radius: 10px; color: #fff; padding: 10px; font-size: 14.5px; margin-bottom: 8px; font-family: inherit; }
+  .mini-form button { width: 100%; padding: 12px; border: none; border-radius: 12px; background: #f7941d; color: #fff; font-weight: 900; font-size: 15px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap" id="vista-conteo">
+  <header class="hero">
+    <h1>📋 CONTEO SEMANAL</h1>
+    <p>LANEGRA · Escribe cuánto HAY de cada producto</p>
+  </header>
+
+  <div class="paso-t">1 · ¿DE QUÉ SUCURSAL?</div>
+  <div class="opts" id="opts-suc">
+    <button class="opt" data-suc="Cervecería">🍺 CERVECERÍA<small>Plaza Scalier</small></button>
+    <button class="opt" data-suc="Live">🎤 LIVE<small>San Juan</small></button>
+  </div>
+
+  <div class="paso-t">2 · ¿QUIÉN CUENTA?</div>
+  <div class="opts" id="opts-rol">
+    <button class="opt" data-rol="cocina">👨‍🍳<small>COCINA</small></button>
+    <button class="opt" data-rol="barra">🍸<small>BARRA</small></button>
+    <button class="opt" data-rol="meseros">🧾<small>MESEROS</small></button>
+  </div>
+
+  <div class="prog-wrap" id="prog-wrap">
+    <div class="prog-txt"><span>Avance: <b id="prog-n">0/0</b></span><span id="prog-pct">0%</span></div>
+    <div class="bar"><div id="prog-bar"></div></div>
+  </div>
+
+  <div id="lista"></div>
+  <p class="vacio" id="msg-inicio">Elige sucursal y quién cuenta para empezar 👆</p>
+</div>
+
+<button id="btn-enviar">ENVIAR CONTEO 🚀</button>
+
+<div class="celeb" id="celeb">
+  <div class="caja">
+    <div style="font-size:64px;">🎉</div>
+    <h2 id="celeb-t">¡Conteo enviado!</h2>
+    <p id="celeb-p">Gracias. Ya quedó registrado.</p>
+    <button onclick="location.reload()">CONTAR OTRA VEZ</button>
+  </div>
+</div>
+
+<div class="wrap" id="vista-admin" style="display:none;">
+  <header class="hero">
+    <h1>📊 CONTEOS — ADMIN</h1>
+    <p>LANEGRA · Semana lunes a miércoles</p>
+  </header>
+  <div class="sem-nav">
+    <button id="sem-antes">← Antes</button>
+    <b id="sem-lbl"></b>
+    <button id="sem-despues">Después →</button>
+  </div>
+  <div id="adm-avance"></div>
+  <div id="adm-lista"></div>
+  <div class="adm-card mini-form">
+    <h3>➕ Agregar producto al catálogo</h3>
+    <input id="np-nombre" placeholder="Nombre del producto">
+    <input id="np-unidad" placeholder="Unidad (Pieza, Kilo, Litro…)">
+    <input id="np-seccion" placeholder="Sección (ej. Mayoreo Verdura · VERDURA)">
+    <input id="np-dc" type="number" placeholder="Debe haber — Cervecería">
+    <input id="np-dl" type="number" placeholder="Debe haber — Live">
+    <button id="np-btn">AGREGAR PRODUCTO</button>
+    <p id="np-msg" style="margin-top:8px; font-size:13px; color:#5eead4;"></p>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://fhcpiydgsdsjvlrfvisg.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZoY3BpeWRnc2RzanZscmZ2aXNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MDU3NjUsImV4cCI6MjExMjI4MTc2NX0.XDNX4A5xUuX-vscMJTUelJYgxkQtBNk0XfZbbiqb_Fw';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const FRESCOS = ['AGUACATE','CEBOLLA BLANCA','CEBOLLA MORADA','CHILE VERDE','JITOMATE','LECHUGA','LIMÓN','NARANJA','PAPA','PEPINO (BARRA)','PEPINO (COCINA)','PIÑA','ZANAHORIA','CILANTRO'];
+let SUC = null, ROL = null, PRODS = [], ESTADO = {};
+
+function lunesDe(d) { const x = new Date(d); const dow = (x.getDay() + 6) % 7; x.setDate(x.getDate() - dow); x.setHours(0,0,0,0); return x; }
+function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function claveDraft() { return 'conteo|' + SUC + '|' + ROL + '|' + ymd(lunesDe(new Date())); }
+
+document.querySelectorAll('#opts-suc .opt').forEach(b => b.onclick = () => {
+  SUC = b.dataset.suc;
+  document.querySelectorAll('#opts-suc .opt').forEach(x => x.className = 'opt');
+  b.className = 'opt ' + (SUC === 'Cervecería' ? 'sel-cerv' : 'sel-live');
+  arrancar();
+});
+document.querySelectorAll('#opts-rol .opt').forEach(b => b.onclick = () => {
+  ROL = b.dataset.rol;
+  document.querySelectorAll('#opts-rol .opt').forEach(x => x.className = 'opt');
+  b.className = 'opt sel-rol';
+  arrancar();
+});
+
+async function arrancar() {
+  if (!SUC || !ROL) return;
+  $('msg-inicio').style.display = 'none';
+  if (!PRODS.length) {
+    const { data } = await sb.from('conteo_productos').select('*').eq('activo', true).order('orden');
+    PRODS = data || [];
+  }
+  try { ESTADO = JSON.parse(localStorage.getItem(claveDraft()) || '{}'); } catch(e) { ESTADO = {}; }
+  pintar();
+}
+
+function debeDe(p) { return SUC === 'Cervecería' ? p.debe_cerveceria : p.debe_live; }
+function esFresco(p) { return FRESCOS.includes((p.nombre || '').toUpperCase()); }
+function guardarDraft() { try { localStorage.setItem(claveDraft(), JSON.stringify(ESTADO)); } catch(e) {} }
+
+function pintar() {
+  const cont = $('lista');
+  const grupos = {};
+  PRODS.forEach(p => { (grupos[p.seccion] = grupos[p.seccion] || []).push(p); });
+  cont.innerHTML = Object.entries(grupos).map(([sec, items]) => {
+    const etiqueta = sec.includes('·') ? sec.split('·')[1].trim() : sec;
+    const prov = sec.includes('·') ? sec.split('·')[0].trim() : '';
+    return '<div class="sec-head">' + etiqueta + '<span>' + prov + '</span></div>' + items.map(cardHtml).join('');
+  }).join('');
+  PRODS.forEach(p => {
+    const st = ESTADO[p.id] || {};
+    const inp = $('hay-' + p.id);
+    if (st.hay !== undefined && st.hay !== null) inp.value = st.hay;
+    if (st.com) { $('com-' + p.id).value = st.com; $('com-' + p.id).classList.add('on'); $('bc-' + p.id).classList.add('con'); $('bc-' + p.id).textContent = '💬 ' + st.com; }
+    refrescar(p.id);
+  });
+  $('prog-wrap').classList.add('on');
+  $('btn-enviar').classList.add('on');
+  avance();
+}
+
+function cardHtml(p) {
+  return '<div class="prod" id="prod-' + p.id + '">' +
+    '<div class="nom"><span>' + p.nombre + '</span><span class="uni">' + (p.unidad || '') + '</span></div>' +
+    '<div class="fila">' +
+      '<span class="chip">Debe: <b>' + debeDe(p) + '</b></span>' +
+      '<span class="chip" id="falta-' + p.id + '">Faltan: —</span>' +
+      '<span class="urge" id="urge-' + p.id + '" style="display:none;">⚠️ ¡URGE!</span>' +
+      '<span class="stepper"><button onclick="paso(' + p.id + ',-1)">−</button><input id="hay-' + p.id + '" type="number" inputmode="numeric" placeholder="Hay" oninput="cambio(' + p.id + ')"><button onclick="paso(' + p.id + ',1)">+</button></span>' +
+    '</div>' +
+    '<button class="btn-com" id="bc-' + p.id + '" onclick="toggleCom(' + p.id + ')">💬 Comentario</button>' +
+    '<input class="com-in" id="com-' + p.id + '" placeholder="Ej. queda medio bote, vence pronto…" oninput="cambioCom(' + p.id + ')">' +
+  '</div>';
+}
+
+function paso(id, d) {
+  const inp = $('hay-' + id);
+  let v = parseInt(inp.value || '0', 10) + d;
+  if (isNaN(v) || v < 0) v = 0;
+  inp.value = v;
+  cambio(id);
+}
+function cambio(id) {
+  const v = $('hay-' + id).value;
+  ESTADO[id] = ESTADO[id] || {};
+  ESTADO[id].hay = v === '' ? null : parseInt(v, 10);
+  guardarDraft();
+  refrescar(id);
+  avance();
+}
+function cambioCom(id) {
+  ESTADO[id] = ESTADO[id] || {};
+  ESTADO[id].com = $('com-' + id).value.trim();
+  const b = $('bc-' + id);
+  if (ESTADO[id].com) { b.classList.add('con'); b.textContent = '💬 ' + ESTADO[id].com; } else { b.classList.remove('con'); b.textContent = '💬 Comentario'; }
+  guardarDraft();
+}
+function toggleCom(id) { $('com-' + id).classList.toggle('on'); if ($('com-' + id).classList.contains('on')) $('com-' + id).focus(); }
+
+function refrescar(id) {
+  const p = PRODS.find(x => x.id === id);
+  const st = ESTADO[id] || {};
+  const card = $('prod-' + id), chip = $('falta-' + id), urge = $('urge-' + id);
+  card.classList.remove('ok', 'urgente');
+  if (st.hay === undefined || st.hay === null) { chip.className = 'chip'; chip.textContent = 'Faltan: —'; urge.style.display = 'none'; return; }
+  const falta = Math.max(debeDe(p) - st.hay, 0);
+  chip.textContent = 'Faltan: ' + falta;
+  chip.className = 'chip ' + (falta === 0 ? 'falta-ok' : 'falta-mal');
+  const urg = falta > 0 && (esFresco(p) || st.hay <= 1);
+  urge.style.display = urg ? '' : 'none';
+  card.classList.add(falta === 0 ? 'ok' : (urg ? 'urgente' : ''));
+}
+
+function avance() {
+  const total = PRODS.length;
+  const n = PRODS.filter(p => { const s = ESTADO[p.id]; return s && s.hay !== undefined && s.hay !== null; }).length;
+  const pct = total ? Math.round(n / total * 100) : 0;
+  $('prog-n').textContent = n + '/' + total;
+  $('prog-pct').textContent = pct + '%';
+  $('prog-bar').style.width = pct + '%';
+  $('btn-enviar').classList.toggle('listo', pct === 100);
+  $('btn-enviar').textContent = pct === 100 ? '✅ ¡COMPLETO! ENVIAR CONTEO 🚀' : 'ENVIAR CONTEO 🚀 (' + pct + '%)';
+  if (pct === 100) confeti();
+}
+
+function confeti() {
+  const emojis = ['🎉','⭐','🎊','✨','🍺','🎤'];
+  for (let i = 0; i < 26; i++) {
+    const s = document.createElement('span');
+    s.className = 'confeti';
+    s.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.animationDuration = (1.6 + Math.random() * 1.8) + 's';
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 3600);
+  }
+}
+
+$('btn-enviar').onclick = async () => {
+  if (!SUC || !ROL) return;
+  const faltanSin = PRODS.filter(p => { const s = ESTADO[p.id]; return !s || s.hay === undefined || s.hay === null; });
+  if (faltanSin.length && !confirm('Faltan ' + faltanSin.length + ' productos sin contar. ¿Enviar de todos modos?')) return;
+  $('btn-enviar').textContent = 'ENVIANDO…';
+  const { data: env, error } = await sb.from('conteo_envios').insert({ sucursal: SUC, rol: ROL, semana: ymd(lunesDe(new Date())) }).select().single();
+  if (error) { alert('No se pudo enviar: ' + error.message); $('btn-enviar').textContent = 'ENVIAR CONTEO 🚀'; return; }
+  const items = PRODS.map(p => { const s = ESTADO[p.id] || {}; return { envio_id: env.id, producto_id: p.id, nombre: p.nombre, unidad: p.unidad, debe: debeDe(p), hay: (s.hay === undefined ? null : s.hay), comentario: s.com || null }; });
+  const { error: e2 } = await sb.from('conteo_items').insert(items);
+  if (e2) { alert('Se guardó el envío pero fallaron los productos: ' + e2.message); return; }
+  try { localStorage.removeItem(claveDraft()); } catch(e) {}
+  $('celeb-t').textContent = '¡Conteo enviado!';
+  $('celeb-p').textContent = SUC + ' · ' + ROL.toUpperCase() + ' · ' + items.filter(i => i.hay !== null).length + ' productos contados.';
+  $('celeb').classList.add('on');
+  confeti();
+};
+
+/* ---------- ADMIN ---------- */
+let semOff = 0;
+if (new URLSearchParams(location.search).has('admin')) {
+  $('vista-conteo').style.display = 'none';
+  $('btn-enviar').style.display = 'none';
+  $('vista-admin').style.display = '';
+  cargarAdmin();
+  $('sem-antes').onclick = () => { semOff--; cargarAdmin(); };
+  $('sem-despues').onclick = () => { semOff++; cargarAdmin(); };
+  $('np-btn').onclick = async () => {
+    const nombre = $('np-nombre').value.trim(), unidad = $('np-unidad').value.trim(), seccion = $('np-seccion').value.trim();
+    const dc = parseInt($('np-dc').value || '0', 10), dl = parseInt($('np-dl').value || '0', 10);
+    if (!nombre || !seccion) { $('np-msg').textContent = 'Falta nombre o sección.'; return; }
+    const { data: mx } = await sb.from('conteo_productos').select('orden').order('orden', { ascending: false }).limit(1);
+    const orden = ((mx && mx[0] && mx[0].orden) || 0) + 10;
+    const { error } = await sb.from('conteo_productos').insert({ nombre, unidad, seccion, orden, debe_cerveceria: dc, debe_live: dl });
+    $('np-msg').textContent = error ? ('Error: ' + error.message) : '✅ Producto agregado.';
+    if (!error) { $('np-nombre').value = ''; $('np-unidad').value = ''; $('np-dc').value = ''; $('np-dl').value = ''; }
+  };
+}
+async function cargarAdmin() {
+  const ini = lunesDe(new Date()); ini.setDate(ini.getDate() + semOff * 7);
+  const fin = new Date(ini); fin.setDate(fin.getDate() + 6);
+  const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  $('sem-lbl').textContent = 'Lun ' + ini.getDate() + ' ' + MESES[ini.getMonth()] + ' — Dom ' + fin.getDate() + ' ' + MESES[fin.getMonth()];
+  const { data: envs } = await sb.from('conteo_envios').select('*').eq('semana', ymd(ini)).order('creado');
+  const lista = envs || [];
+  const porSuc = s => ['cocina','barra','meseros'].map(r => ({ rol: r, ok: lista.some(e => e.sucursal === s && e.rol === r) }));
+  const barra = (arr) => { const n = arr.filter(x => x.ok).length; const pct = Math.round(n / 3 * 100); return '<div class="bar" style="margin:6px 0;"><div style="width:' + pct + '%"></div></div>'; };
+  const totalOk = lista.length;
+  $('adm-avance').innerHTML = ['Cervecería','Live'].map(s => {
+    const arr = porSuc(s);
+    return '<div class="adm-card"><h3>' + (s === 'Cervecería' ? '🍺' : '🎤') + ' ' + s.toUpperCase() + '</h3>' + barra(arr) +
+      '<div style="font-size:14px;">' + arr.map(x => (x.ok ? '✅' : '❌') + ' ' + x.rol).join(' · ') + '</div></div>';
+  }).join('') + '<p style="text-align:center; font-weight:900; font-size:17px; margin:6px 0 14px;">Total: ' + totalOk + ' de 6</p>';
+  if (!lista.length) { $('adm-lista').innerHTML = '<p class="vacio">Sin envíos esta semana.</p>'; return; }
+  const ids = lista.map(e => e.id);
+  const { data: items } = await sb.from('conteo_items').select('*').in('envio_id', ids).order('id');
+  const porEnv = {};
+  (items || []).forEach(i => { (porEnv[i.envio_id] = porEnv[i.envio_id] || []).push(i); });
+  $('adm-lista').innerHTML = lista.map(e => {
+    const its = porEnv[e.id] || [];
+    const f = new Date(e.creado);
+    const hora = f.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + f.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
+    return '<div class="adm-card"><h3>' + (e.sucursal === 'Cervecería' ? '🍺' : '🎤') + ' ' + e.sucursal + ' — ' + e.rol.toUpperCase() + ' <span style="color:#a89c8c; font-size:12.5px;">' + hora + '</span></h3>' +
+      '<table class="adm-tabla"><tr><th>PRODUCTO</th><th>DEBE</th><th>HAY</th><th>FALTAN</th></tr>' +
+      its.map(i => { const falta = i.hay === null ? '—' : Math.max(i.debe - i.hay, 0); return '<tr><td>' + i.nombre + (i.unidad ? ' <span style="color:#a89c8c;">(' + i.unidad + ')</span>' : '') + '</td><td>' + i.debe + '</td><td>' + (i.hay === null ? '—' : i.hay) + '</td><td>' + falta + '</td></tr>' + (i.comentario ? '<tr><td colspan="4" class="com">💬 ' + i.comentario + '</td></tr>' : ''); }).join('') +
+      '</table></div>';
+  }).join('');
+}
+</script>
+</body>
+</html>
