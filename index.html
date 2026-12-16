@@ -118,11 +118,7 @@
     <div class="bar"><div id="prog-bar"></div></div>
   </div>
 
-  <div class="herramientas" id="herramientas">
-    <input class="buscador" id="buscador" placeholder="🔎 Buscar producto… (ej. limón, corona, salsa)">
-    <div class="chips" id="chips"></div>
-    <button class="chip-sec" id="btn-faltantes" style="margin-top:6px;">👀 Ver solo los que me faltan</button>
-  </div>
+
 
   <div id="lista"></div>
   <p class="vacio" id="msg-inicio">Elige sucursal y quién cuenta para empezar 👆</p>
@@ -223,11 +219,7 @@ function pintar() {
     const prov = sec.includes('·') ? sec.split('·')[0].trim() : '';
     return '<div class="sec-head" id="sec-' + i + '" data-sec="' + i + '">' + etiqueta + '<span>' + (prov ? prov + ' · ' : '') + '<b class="sec-prog" data-sec="' + i + '">0/' + items.length + '</b></span></div><div class="sec-body" data-sec="' + i + '">' + items.map(cardHtml).join('') + '</div>';
   }).join('');
-  $('chips').innerHTML = SECS.map((sec, i) => {
-    const etiqueta = sec.includes('·') ? sec.split('·')[1].trim() : sec;
-    return '<button class="chip-sec" onclick="saltar(' + i + ')">' + etiqueta + '</button>';
-  }).join('') ;
-  $('herramientas').classList.add('on');
+
   misProds().forEach(p => {
     const st = ESTADO[p.id] || {};
     const inp = $('hay-' + p.id);
@@ -314,48 +306,18 @@ function avance() {
     const c = items.filter(p => { const st = ESTADO[p.id]; return st && st.hay !== undefined && st.hay !== null; }).length;
     el.textContent = c + '/' + items.length;
   });
-  aplicarFiltros();
   if (pct === 100) confeti();
-}
-
-let SOLO_FAL = false;
-function saltar(i) { const el = $('sec-' + i); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-function aplicarFiltros() {
-  const q = ($('buscador').value || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  document.querySelectorAll('#lista .prod').forEach(card => {
-    const id = +card.id.replace('prod-', '');
-    const st = ESTADO[id] || {};
-    const contado = st.hay !== undefined && st.hay !== null;
-    const nombre = (card.dataset.nombre || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    let ver = nombre.includes(q);
-    if (SOLO_FAL && contado) ver = false;
-    card.style.display = ver ? '' : 'none';
-  });
-  document.querySelectorAll('#lista .sec-body').forEach(body => {
-    const visibles = [...body.querySelectorAll('.prod')].some(c => c.style.display !== 'none');
-    body.style.display = visibles ? '' : 'none';
-    const head = $('sec-' + body.dataset.sec);
-    if (head) head.style.display = visibles ? '' : 'none';
-  });
-}
-
-function confeti() {
-  const emojis = ['🎉','⭐','🎊','✨','🍺','🎤'];
-  for (let i = 0; i < 26; i++) {
-    const s = document.createElement('span');
-    s.className = 'confeti';
-    s.textContent = emojis[Math.floor(Math.random() * emojis.length)];
-    s.style.left = Math.random() * 100 + 'vw';
-    s.style.animationDuration = (1.6 + Math.random() * 1.8) + 's';
-    document.body.appendChild(s);
-    setTimeout(() => s.remove(), 3600);
-  }
 }
 
 $('btn-enviar').onclick = async () => {
   if (!SUC || !ROL) return;
   const faltanSin = misProds().filter(p => { const s = ESTADO[p.id]; return !s || s.hay === undefined || s.hay === null; });
-  if (faltanSin.length && !confirm('Faltan ' + faltanSin.length + ' productos sin contar. ¿Enviar de todos modos?')) return;
+  if (faltanSin.length) {
+    alert('⛔ Te faltan ' + faltanSin.length + ' productos por contar. Hay que contar TODO antes de enviar.');
+    const el = $('prod-' + faltanSin[0].id);
+    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.style.borderColor = '#e8590c'; setTimeout(() => el.style.borderColor = '', 2200); }
+    return;
+  }
   $('btn-enviar').textContent = 'ENVIANDO…';
   const { data: env, error } = await sb.from('conteo_envios').insert({ sucursal: SUC, rol: ROL, semana: ymd(lunesDe(new Date())) }).select().single();
   if (error) { alert('No se pudo enviar: ' + error.message); $('btn-enviar').textContent = 'ENVIAR CONTEO 🚀'; return; }
@@ -367,14 +329,6 @@ $('btn-enviar').onclick = async () => {
   $('celeb-p').textContent = SUC + ' · ' + ROL.toUpperCase() + ' · ' + items.filter(i => i.hay !== null).length + ' productos contados.';
   $('celeb').classList.add('on');
   confeti();
-};
-
-$('buscador').addEventListener('input', aplicarFiltros);
-$('btn-faltantes').onclick = () => {
-  SOLO_FAL = !SOLO_FAL;
-  $('btn-faltantes').classList.toggle('fal', SOLO_FAL);
-  $('btn-faltantes').textContent = SOLO_FAL ? '👀 Viendo solo los que te faltan (toca para ver todos)' : '👀 Ver solo los que me faltan';
-  aplicarFiltros();
 };
 
 /* ---------- ADMIN ---------- */
