@@ -577,7 +577,7 @@ function renderUltimos() {
     const desc = descartados();
     const pendientes = its.some(i => {
       const falta = i.hay === null ? 0 : Math.max((i.debe || 0) - i.hay, 0);
-      return falta > 0 && !surt[claveBase + i.producto_id] && !desc[claveBase + i.producto_id];
+      return falta > 0 && !surt[claveBase + i.producto_id + '|' + i.envio_id] && !desc[claveBase + i.producto_id];
     });
     const f = new Date(e.creado);
     const fecha = f.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + f.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
@@ -586,7 +586,7 @@ function renderUltimos() {
       (its.length ? (pendientes ? '<span class="badge-surt">Por surtir</span>' : '<span class="badge-ok">Surtido ✓</span>') : '') + '</div>';
   }).join('');
   $('adm-ultimos').innerHTML = '<h3 style="margin:0 0 2px; font-size:18px;">' + ADM_SUC.toUpperCase() + '</h3>' + filas +
-    '<button class="btn-yasurti" onclick="marcarSurtido()">Ya lo surtí</button>';
+    '<button class="btn-yasurti" id="btn-yasurti" onclick="marcarSurtido()">Ya lo surtí</button>';
 }
 function filasComprar() {
   const surt = surtidos();
@@ -598,7 +598,7 @@ function filasComprar() {
     const debe = i.debe || 0;
     const falta = i.hay === null ? 0 : Math.max(debe - i.hay, 0);
     const urg = !!i.urgente;
-    return { ...i, prov: provDe(p.seccion || ''), falta, urg, surtido: !!surt[claveBase + i.producto_id] };
+    return { ...i, prov: provDe(p.seccion || ''), falta, urg, surtido: !!surt[claveBase + i.producto_id + '|' + i.envio_id] };
   }).filter(f => f.falta > 0 && !f.surtido && !descartados()[claveBase + f.producto_id]);
 }
 function renderCompras() {
@@ -641,13 +641,27 @@ function admSuc(s) {
   $('pill-live').classList.toggle('on', s === 'Live');
   cargarAdmin();
 }
+let SURTIR_ARMADO = false, SURTIR_TIMER = null;
 function marcarSurtido() {
   let marcados = [...document.querySelectorAll('.chk-surt:checked')].map(c => +c.value);
-  if (!marcados.length) marcados = filasComprar().map(f => f.producto_id);
+  const esTodo = !marcados.length;
+  if (esTodo) marcados = filasComprar().map(f => f.producto_id);
   if (!marcados.length) { alert('No hay nada por surtir en esta sucursal.'); return; }
+  if (esTodo && !SURTIR_ARMADO) {
+    SURTIR_ARMADO = true;
+    const b = $('btn-yasurti');
+    if (b) b.textContent = '⚠️ ¿Surtir TODO? Toca otra vez';
+    clearTimeout(SURTIR_TIMER);
+    SURTIR_TIMER = setTimeout(() => { SURTIR_ARMADO = false; const b2 = $('btn-yasurti'); if (b2) b2.textContent = 'Ya lo surtí'; }, 4000);
+    return;
+  }
+  SURTIR_ARMADO = false;
+  clearTimeout(SURTIR_TIMER);
+  const envioDe = {};
+  ADM_DATA.items.forEach(i => { if (i.producto_id) envioDe[i.producto_id] = i.envio_id; });
   const surt = surtidos();
   const claveBase = ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|';
-  marcados.forEach(id => surt[claveBase + id] = true);
+  marcados.forEach(id => { if (envioDe[id]) surt[claveBase + id + '|' + envioDe[id]] = true; });
   try { localStorage.setItem(SURT_KEY, JSON.stringify(surt)); } catch(e) {}
   renderCompras();
   renderUltimos();
@@ -776,7 +790,7 @@ function vcFilas(prov) {
     const p = prodPorId[pid];
     const celda = suc => {
       const it = m[suc];
-      const excluido = !!(surt[claveSem + '|' + suc + '|' + pid] || desc[claveSem + '|' + suc + '|' + pid]);
+      const excluido = !!((it && surt[claveSem + '|' + suc + '|' + pid + '|' + it.envio_id]) || desc[claveSem + '|' + suc + '|' + pid]);
       if (!it) {
         const debe = suc === 'Cervecería' ? (p.debe_cerveceria || 0) : (p.debe_live || 0);
         return { debe, hay: null, falta: 0 };
