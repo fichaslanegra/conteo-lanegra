@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pedido · Mayoreo Cerveza · Cervecería</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0d0d11; color: #f0ebe1; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; padding: 14px 12px 110px; }
+  .logo { display: block; margin: 4px auto 6px; width: 170px; }
+  h1 { text-align: center; color: #ffc107; font-size: 21px; letter-spacing: .5px; }
+  .sub { text-align: center; color: #a89c8c; font-size: 13.5px; margin: 4px 0 14px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 10px; border-radius: 12px; }
+  .row:nth-child(even) { background: #16161d; }
+  .row .info { flex: 1; min-width: 0; }
+  .row .nm { font-weight: 800; font-size: 15.5px; }
+  .row .fl { color: #ffa040; font-weight: 900; font-size: 15px; white-space: nowrap; text-align: right; }
+  .row .fl small { display: block; color: #96887a; font-weight: 400; font-size: 11.5px; }
+  .row input { width: 108px; padding: 11px 8px; border-radius: 10px; border: 2.5px solid #ffc107; background: #1e1a0a; color: #fff; font-size: 16px; font-weight: 800; text-align: center; font-family: inherit; }
+  .row input:focus { outline: none; box-shadow: 0 0 0 3px #ffc10755; }
+  .row.lleno input { border-color: #2ea043; background: #0d2417; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #101014; border-top: 1px solid #26262e; padding: 12px; display: flex; gap: 10px; align-items: center; }
+  .bar .prog { flex: 1; font-weight: 800; font-size: 14.5px; color: #a89c8c; }
+  .bar button { padding: 14px 18px; border: none; border-radius: 12px; background: #ffc107; color: #191104; font-weight: 900; font-size: 15.5px; cursor: pointer; font-family: inherit; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: none; align-items: flex-end; justify-content: center; z-index: 9; }
+  .modal.open { display: flex; }
+  .modal .box { background: #17171d; width: 100%; max-height: 86vh; overflow: auto; border-radius: 18px 18px 0 0; padding: 18px 16px 26px; }
+  .modal h2 { font-size: 17px; margin-bottom: 10px; }
+  .modal pre { white-space: pre-wrap; font-family: inherit; font-size: 15px; line-height: 1.55; background: #101014; border: 1px solid #26262e; border-radius: 12px; padding: 12px; }
+  .modal .acts { display: flex; gap: 10px; margin-top: 12px; }
+  .modal .acts button { flex: 1; padding: 13px; border: none; border-radius: 12px; font-weight: 900; font-size: 15px; cursor: pointer; font-family: inherit; }
+</style>
+</head>
+<body>
+<img class="logo" src="https://fhcpiydgsdsjvlrfvisg.supabase.co/storage/v1/object/public/tickets-gastos/conteo/logo_cerveceria.png" alt="LANEGRA Cervecería">
+<h1>PEDIDO · MAYOREO CERVEZA</h1>
+<div class="sub">CERVECERÍA — toca la casilla y escribe cuánto compras.<br>Se guarda solo, en este teléfono.</div>
+<div id="lista"></div>
+<div class="bar">
+  <div class="prog" id="prog">0 de 30</div>
+  <button onclick="verFinal()">📋 VER PEDIDO FINAL</button>
+</div>
+<div class="modal" id="modal">
+  <div class="box">
+    <h2>Pedido final · Mayoreo Cerveza · Cervecería</h2>
+    <pre id="final-txt"></pre>
+    <div class="acts">
+      <button style="background:#2ea043; color:#fff;" onclick="copiar()">📋 Copiar</button>
+      <button style="background:#232329; color:#e8e0d2;" onclick="document.getElementById('modal').classList.remove('open')">Cerrar</button>
+    </div>
+  </div>
+</div>
+<script>
+const ITEMS = [
+  ['AGUA MINERAL 2L', 10, 'Pieza', '1 reja'],
+  ['AGUA MINERAL 355ml', 76, 'Pieza', '3 rejas'],
+  ['Agua natural 600 ml', 40, 'Pieza', ''],
+  ['Boost', 12, 'Pieza', ''],
+  ['1800 CRISTALINO', 2, 'Botella', ''],
+  ['CENTENARIO PLATA 700ml', 3, 'Botella', ''],
+  ['CENTENARIO REPOSADO', 2, 'Botella', ''],
+  ["JACK DANIEL'S NEGRA", 2, 'Botella', ''],
+  ['JOSÉ CUERVO CRISTALINO', 4, 'Botella', ''],
+  ['MAESTRO DOBELL', 3, 'Botella', ''],
+  ['TORRES 5', 2, 'Botella', ''],
+  ['Vino STELLA ROSA', 2, 'Botella', ''],
+  ['CARIBE DURAZNO', 13, 'Pieza', ''],
+  ['CARIBE MANZANA KIWI', 17, 'Pieza', ''],
+  ['CARIBE PIÑA MANGO', 14, 'Pieza', ''],
+  ['Cerveza CORONA CLARA MEDIANA', 72, 'Pieza', ''],
+  ['Cerveza CORONA LIGTH LATA', 27, 'Pieza', ''],
+  ['Cerveza CORONA OBSCURA MEDIANA', 72, 'Pieza', ''],
+  ['Cerveza MODELO ESPECIAL 355', 15, 'Piezas', ''],
+  ['Cerveza NEGRA MODELO 355', 23, 'Pieza', ''],
+  ['Cerveza PACÍFICO MEDIANA', 16, 'Pieza', ''],
+  ['Coca Cola Cero 355ml', 14, 'Pieza', ''],
+  ['Coca cola regular 355ml', 24, 'Pieza', ''],
+  ['JAGERMEISTER', 2, 'Botella', ''],
+  ['SQUIRT 2L', 10, 'Pieza', ''],
+  ['SQUIRT 400ml', 33, 'Pieza', ''],
+  ['STRONGBOW RED BERRIES', 12, 'Pieza', ''],
+  ['STRONGBOW SPARKLING ROSE', 12, 'Pieza', ''],
+  ['VODKA BATEO ( zaverich )', 2, 'Botella', ''],
+  ['VOLT BLUE', 17, 'Pieza', '']
+];
+const KEY = 'pedido_mc_cerv_2026-12-16';
+let vals = {};
+try { vals = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { vals = {}; }
+ITEMS.forEach((it, i) => { if (vals[i] === undefined && it[3]) vals[i] = it[3]; });
+
+const lista = document.getElementById('lista');
+lista.innerHTML = ITEMS.map((it, i) =>
+  '<div class="row" id="row-' + i + '"><div class="info"><div class="nm">' + it[0] + '</div></div>' +
+  '<div class="fl">' + it[1] + '<small>' + it[2] + ' faltan</small></div>' +
+  '<input id="in-' + i + '" type="text" inputmode="text" placeholder="—" value="' + (vals[i] || '') + '" oninput="cambio(' + i + ', this.value)"></div>'
+).join('');
+
+function cambio(i, v) {
+  vals[i] = v;
+  localStorage.setItem(KEY, JSON.stringify(vals));
+  pintar();
+}
+function pintar() {
+  let n = 0;
+  ITEMS.forEach((it, i) => {
+    const lleno = (vals[i] || '').trim() !== '';
+    if (lleno) n++;
+    document.getElementById('row-' + i).classList.toggle('lleno', lleno);
+  });
+  document.getElementById('prog').textContent = n + ' de ' + ITEMS.length + ' marcados';
+}
+function verFinal() {
+  const lineas = ITEMS.map((it, i) => (vals[i] || '').trim() ? '• ' + it[0] + ' — ' + vals[i].trim() : null).filter(Boolean);
+  document.getElementById('final-txt').textContent = lineas.length ? lineas.join('\n') : 'Todavía no marcas ninguno.';
+  document.getElementById('modal').classList.add('open');
+}
+function copiar() {
+  const t = document.getElementById('final-txt').textContent;
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => alert('Copiado ✔️'));
+}
+pintar();
+</script>
+</body>
+</html>
