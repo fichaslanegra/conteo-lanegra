@@ -414,7 +414,7 @@ let semOff = 0, ADM_SUC = 'Live', ADM_TAB = null, ADM_DATA = { ultimos: {}, item
 const SURT_KEY = 'conteo_surtidos_v1';
 function surtidos() { try { return JSON.parse(localStorage.getItem(SURT_KEY) || '{}'); } catch(e) { return {}; } }
 function provDe(seccion) { return (seccion || 'Otros').split('·')[0].trim(); }
-const PROV_ORDEN = ['Propollo','Mayoreo Cerveza','Cerveza Tecate','Mayoreo Verdura','Aurrerá','Extras','San Sebastián','Dulcería','Mezcal','Carnicería','Salsa Herv'];
+const PROV_ORDEN = ['Propollo','Mayoreo Cerveza','Cerveza Tecate','Mayoreo Verdura','Aurrerá','Extras','Limpieza','Dulcería','Mezcal','Carnicería','Salsa Herv'];
 const SUB_ORDEN = { 'VERDURA': 0, 'KILEADOS Y CONDIMENTOS': 1, 'ABARROTES': 2, 'CREMERÍA': 3, 'CAJA': 4, 'LIMPIEZA Y OTROS': 5, 'LIMPIEZA': 6 };
 function cmpProd(a, b) {
   const sa = (a.seccion || '').split('·')[1] || '', sb = (b.seccion || '').split('·')[1] || '';
