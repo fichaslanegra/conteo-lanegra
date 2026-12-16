@@ -473,8 +473,15 @@ const SURT_KEY = 'conteo_surtidos_v1';
 function surtidos() { try { return JSON.parse(localStorage.getItem(SURT_KEY) || '{}'); } catch(e) { return {}; } }
 const DESC_KEY = 'conteo_descartados_v1';
 function descartados() { try { return JSON.parse(localStorage.getItem(DESC_KEY) || '{}'); } catch(e) { return {}; } }
-function descartar(id, nombre) {
-  if (!confirm('¿Quitar "' + nombre + '" de la lista de compras?\n\nNo lo vas a comprar o ya no se necesita. Lo puedes restaurar abajo.')) return;
+let DESC_ARMADO = null;
+function descartar(id, nombre, btn) {
+  if (DESC_ARMADO !== id) {
+    DESC_ARMADO = id;
+    if (btn) { btn.textContent = '¿Quitar?'; btn.style.background = '#6e1f1f'; btn.style.color = '#fff'; }
+    setTimeout(() => { if (DESC_ARMADO === id) { DESC_ARMADO = null; renderCompras(); } }, 3500);
+    return;
+  }
+  DESC_ARMADO = null;
   const d = descartados();
   d[ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|' + id] = true;
   try { localStorage.setItem(DESC_KEY, JSON.stringify(d)); } catch(e) {}
@@ -585,7 +592,7 @@ function renderCompras() {
     '<div class="dh">Debe haber ' + f.debe + ' ' + (f.unidad || '') + ' · Hay ' + (f.hay === null ? '—' : f.hay) + '</div>' +
     (f.comentario ? '<div class="cm">💬 ' + f.comentario + '</div>' : '') + '</div>' +
     '<div class="fl"><span class="n">Faltan ' + f.falta + '</span><span class="u">' + (f.unidad || '') + '</span></div>' +
-    '<button onclick="descartar(' + f.producto_id + ', \'' + f.nombre.replace(/'/g, '') + '\')" title="No lo voy a comprar" style="background:#2a1215; border:1.5px solid #6e1f1f; color:#ff8a8a; border-radius:10px; padding:8px 10px; font-size:15px; cursor:pointer;">🗑</button></div>'
+    '<button onclick="descartar(' + f.producto_id + ', \'' + f.nombre.replace(/'/g, '') + '\', this)" title="No lo voy a comprar" style="background:#2a1215; border:1.5px solid #6e1f1f; color:#ff8a8a; border-radius:10px; padding:8px 10px; font-size:15px; cursor:pointer; font-weight:900;">🗑</button></div>'
   ).join('') : '<div class="vacio">Nada por comprar aquí 🎉</div>';
   const descMap = descartados();
   const claveB = ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|';
