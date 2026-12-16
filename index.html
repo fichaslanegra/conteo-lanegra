@@ -88,6 +88,12 @@
   .btn-vc { width: 100%; padding: 14px; border-radius: 99px; border: 2px solid #5c4a1d; background: #3d320b; color: #ffd75e; font-weight: 900; font-size: 16.5px; letter-spacing: 1px; cursor: pointer; font-family: inherit; position: relative; margin-top: 10px; animation: ledpulso-y 2.6s ease-in-out infinite; }
   .btn-vc::before { content: ''; position: absolute; inset: -3px; border-radius: 99px; padding: 3px; background: conic-gradient(from var(--angulo), #5c4a1d 0 52%, #ffd75e 76%, #fff7cc 88%, #ffd75e 97%, #5c4a1d 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; animation: ledgiro 2.6s linear infinite; pointer-events: none; }
   @keyframes ledpulso-y { 0%, 100% { box-shadow: 0 0 10px #ffd75e33; } 50% { box-shadow: 0 0 22px #ffd75e77; } }
+  .alerta-urg { width: 100%; padding: 14px; border-radius: 16px; border: 2px solid #ff3b30; background: #3d0b0b; color: #fff; font-weight: 900; font-size: 16.5px; letter-spacing: .5px; cursor: pointer; font-family: inherit; position: relative; margin-top: 12px; animation: sirena-pulso 1s ease-in-out infinite, sirena-fondo 1s ease-in-out infinite; }
+  .alerta-urg::before { content: ''; position: absolute; inset: -3px; border-radius: 16px; padding: 3px; background: conic-gradient(from var(--angulo), #6e1f1f 0 52%, #ff3b30 76%, #ffd9d4 88%, #ff3b30 97%, #6e1f1f 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; animation: ledgiro 1.2s linear infinite; pointer-events: none; }
+  .alerta-urg .sir { display: inline-block; font-size: 21px; animation: sirena-giro .45s ease-in-out infinite alternate; }
+  @keyframes sirena-pulso { 0%, 100% { box-shadow: 0 0 10px #ff3b3055; } 50% { box-shadow: 0 0 30px #ff3b30dd; } }
+  @keyframes sirena-fondo { 0%, 100% { background: #3d0b0b; } 50% { background: #5f1212; } }
+  @keyframes sirena-giro { from { transform: rotate(-16deg) scale(1); } to { transform: rotate(16deg) scale(1.18); } }
   .adm-card { background: #17171d; border: 1.5px solid #2c2c35; border-radius: 16px; padding: 15px; margin: 0 0 12px; }
   .adm-card h3 { margin: 0 0 3px; font-size: 17px; }
   .adm-card .d { color: #a89c8c; font-size: 13px; }
@@ -241,6 +247,8 @@
     <button class="pill" id="pill-cerv" onclick="admSuc('Cervecería')">CERVECERÍA</button>
     <button class="pill on" id="pill-live" onclick="admSuc('Live')">LIVE</button>
   </div>
+
+  <div id="adm-alerta"></div>
 
   <div class="adm-card" id="adm-ultimos" style="margin-top:14px;"></div>
 
@@ -607,9 +615,24 @@ async function cargarAdmin() {
     items = data || [];
   }
   ADM_DATA.items = items;
+  renderAlerta();
   renderUltimos();
   renderCompras();
   renderProductos();
+}
+let URG_ABIERTO = true;
+function toggleUrg() { URG_ABIERTO = !URG_ABIERTO; renderAlerta(); }
+function renderAlerta() {
+  const envDe = {};
+  (ADM_DATA.envios || []).forEach(e => envDe[e.id] = e);
+  const urg = ADM_DATA.items.filter(i => !i.producto_id && i.urgente);
+  if (!urg.length) { $('adm-alerta').innerHTML = ''; return; }
+  $('adm-alerta').innerHTML = '<button class="alerta-urg" onclick="toggleUrg()"><span class="sir">🚨</span> ¡LISTA URGENTE EN ' + ADM_SUC.toUpperCase() + '! (' + urg.length + ') ' + (URG_ABIERTO ? '▾' : '▸') + '</button>' +
+    (URG_ABIERTO ? '<div class="adm-card" style="border-color:#6e1f1f; margin-top:8px;">' + urg.map(x => {
+      const e = envDe[x.envio_id] || {};
+      const hora = e.creado ? new Date(e.creado).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }) : '';
+      return '<div class="compra-row"><div style="flex:1;"><span class="nm">' + x.nombre + '</span>' + (x.comentario ? ' <span style="color:#a89c8c;">· ' + x.comentario + '</span>' : '') + '<div style="color:#a89c8c; font-size:12.5px;">' + (ROLES_NOMBRE[e.rol] || '') + (hora ? ' · ' + hora : '') + '</div></div></div>';
+    }).join('') + '</div>' : '');
 }
 function renderUltimos() {
   const surt = surtidos();
