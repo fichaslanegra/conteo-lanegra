@@ -52,60 +52,60 @@
 </div>
 <script>
 const ITEMS = [
-  ['AGUA MINERAL 2L', 13, 'Pieza', ''],
-  ['AGUA MINERAL 355ml', 14, 'Pieza', ''],
-  ['Agua natural 600 ml', 29, 'Pieza', ''],
-  ['Botella BAILEYS', 1, 'Botella', ''],
-  ['Botella BLACK & WHITE ( whisky )', 1, 'Botella', ''],
-  ['Botella BLACK LABEL ( whisky )', 1, 'Botella', ''],
-  ["Botella BUCHANAN'S 12", 1, 'Botella', ''],
-  ['Botella CENTENARIO PLATA 700ml', 2, 'Botella', ''],
-  ['Botella CENTENARIO REPOSADO', 1, 'Botella', ''],
-  ['Botella GRAN MALO HORCHATA (Tequila)', 1, 'Botella', ''],
-  ["Botella JACK DANIEL'S APPLE (Whiskey)", 1, 'Botella', ''],
-  ["Botella JACK DANIEL'S HONEY (Whiskey)", 2, 'Botella', ''],
-  ['Botella JOSÉ CUERVO CRISTALINO', 2, 'Botella', ''],
-  ['Botella MAESTRO DOBELL (Tequila)', 1, 'Botella', ''],
-  ['Botella PATRON CRISTALINO', 1, 'Botella', ''],
-  ['Botella PATRON SILVER', 1, 'Botella', ''],
-  ['Botella RED LABEL ( whisky )', 1, 'Botella', ''],
-  ['Botella TORRES 10', 1, 'Botella', ''],
-  ['Botella TORRES 5 (Brandy)', 1, 'Botella', ''],
-  ['Botella Vino STELLA ROSA', 2, 'Botella', ''],
-  ['Botella VINO TINTO LAMBRUSCO MINI', 3, 'Botella', ''],
-  ['Botella VIUDA DE SANCHEZ', 1, 'Botella', ''],
-  ['CARIBE DURAZNO', 14, 'Pieza', ''],
-  ['CARIBE FRESA', 2, 'Pieza', ''],
-  ['CARIBE MANZANA KIWI', 7, 'Pieza', ''],
-  ['CARIBE PIÑA MANGO', 9, 'Pieza', ''],
-  ['CARIBE VINO TINTO', 7, 'Pieza', ''],
-  ['Cerveza CORONA CLARA MEDIANA', 6, 'Pieza', ''],
-  ['Cerveza CORONA LIGTH LATA', 33, 'Pieza', ''],
-  ['Cerveza CORONA OBSCURA MEDIANA', 14, 'Pieza', ''],
-  ['Cerveza MEGA ESPECIAL', 13, 'Caguamas', ''],
-  ['Cerveza MODELO ESPECIAL 355', 10, 'Piezas', ''],
-  ['Cerveza NEGRA MODELO 355', 16, 'Pieza', ''],
-  ['Cerveza PACÍFICO MEDIANA', 14, 'Pieza', ''],
-  ['Cerveza VICTORIA MEDIANA', 2, 'Pieza', ''],
-  ['Cigarro MARLBORO BLANCO', 9, 'CAJA', ''],
-  ['Cigarro MARLBORO ROJOS', 8, 'Cajas', ''],
-  ['CLAMATO 2L', 5, 'Pieza', ''],
-  ['Coca Cola Cero ( choby ) 355ml', 6, 'Pieza', ''],
-  ['Coca cola regular ( choby ) 355ml', 17, 'Pieza', ''],
-  ['JAGERMEISTER', 1, 'Botella', ''],
-  ['KAHLUA', 1, 'Botella', ''],
-  ['REFRESCO CABALLITO', 3, 'Pieza', ''],
-  ['RON BACARDI 1L', 1, 'Botella', ''],
-  ['SIDRAL 400ml', 27, 'Pieza', ''],
-  ['SQUIRT 2L', 2, 'Pieza', ''],
-  ['SQUIRT 400ml', 26, 'Pieza', ''],
-  ['STRONGBOW GOLD APPLE', 5, 'Pieza', ''],
-  ['STRONGBOW RED BERRIES', 7, 'Pieza', ''],
-  ['STRONGBOW SPARKLING ROSE', 2, 'Pieza', ''],
-  ['VINO TINTO LAMBRUSCO 1L', 1, 'Botella', ''],
-  ['VODKA BATEO ( zaverich )', 1, 'Botella', ''],
-  ['VODKA SMIRNOFF TAMARINDO', 1, 'Botella', ''],
-  ['VOLT BLUE', 5, 'Pieza', '']
+  ['AGUA MINERAL 2L', 13, 'Pieza', 11, ''],
+  ['AGUA MINERAL 355ml', 14, 'Pieza', 106, ''],
+  ['Agua natural 600 ml', 29, 'Pieza', 19, ''],
+  ['Botella BAILEYS', 1, 'Botella', 1, ''],
+  ['Botella BLACK & WHITE ( whisky )', 1, 'Botella', null, ''],
+  ['Botella BLACK LABEL ( whisky )', 1, 'Botella', 1, ''],
+  ["Botella BUCHANAN'S 12", 1, 'Botella', 1, ''],
+  ['Botella CENTENARIO PLATA 700ml', 2, 'Botella', 1, ''],
+  ['Botella CENTENARIO REPOSADO', 1, 'Botella', null, ''],
+  ['Botella GRAN MALO HORCHATA (Tequila)', 1, 'Botella', 1, ''],
+  ["Botella JACK DANIEL'S APPLE (Whiskey)", 1, 'Botella', 1, ''],
+  ["Botella JACK DANIEL'S HONEY (Whiskey)", 2, 'Botella', 0, ''],
+  ['Botella JOSÉ CUERVO CRISTALINO', 2, 'Botella', 2, ''],
+  ['Botella MAESTRO DOBELL (Tequila)', 1, 'Botella', 2, ''],
+  ['Botella PATRON CRISTALINO', 1, 'Botella', 1, ''],
+  ['Botella PATRON SILVER', 1, 'Botella', 1, ''],
+  ['Botella RED LABEL ( whisky )', 1, 'Botella', 1, ''],
+  ['Botella TORRES 10', 1, 'Botella', 1, ''],
+  ['Botella TORRES 5 (Brandy)', 1, 'Botella', 1, ''],
+  ['Botella Vino STELLA ROSA', 2, 'Botella', 0, ''],
+  ['Botella VINO TINTO LAMBRUSCO MINI', 3, 'Botella', 1, ''],
+  ['Botella VIUDA DE SANCHEZ', 1, 'Botella', 1, ''],
+  ['CARIBE DURAZNO', 14, 'Pieza', 10, ''],
+  ['CARIBE FRESA', 2, 'Pieza', 22, ''],
+  ['CARIBE MANZANA KIWI', 7, 'Pieza', 17, ''],
+  ['CARIBE PIÑA MANGO', 9, 'Pieza', 15, ''],
+  ['CARIBE VINO TINTO', 7, 'Pieza', 17, ''],
+  ['Cerveza CORONA CLARA MEDIANA', 6, 'Pieza', 66, ''],
+  ['Cerveza CORONA LIGTH LATA', 33, 'Pieza', 15, ''],
+  ['Cerveza CORONA OBSCURA MEDIANA', 14, 'Pieza', 58, ''],
+  ['Cerveza MEGA ESPECIAL', 13, 'Caguamas', 11, ''],
+  ['Cerveza MODELO ESPECIAL 355', 10, 'Piezas', 14, ''],
+  ['Cerveza NEGRA MODELO 355', 16, 'Pieza', 8, ''],
+  ['Cerveza PACÍFICO MEDIANA', 14, 'Pieza', null, ''],
+  ['Cerveza VICTORIA MEDIANA', 2, 'Pieza', null, ''],
+  ['Cigarro MARLBORO BLANCO', 9, 'CAJA', 1, ''],
+  ['Cigarro MARLBORO ROJOS', 8, 'Cajas', 2, ''],
+  ['CLAMATO 2L', 5, 'Pieza', 1, ''],
+  ['Coca Cola Cero ( choby ) 355ml', 6, 'Pieza', 18, ''],
+  ['Coca cola regular ( choby ) 355ml', 17, 'Pieza', 7, ''],
+  ['JAGERMEISTER', 1, 'Botella', 1, ''],
+  ['KAHLUA', 1, 'Botella', 1, ''],
+  ['REFRESCO CABALLITO', 3, 'Pieza', 0, ''],
+  ['RON BACARDI 1L', 1, 'Botella', 1, ''],
+  ['SIDRAL 400ml', 27, 'Pieza', 21, ''],
+  ['SQUIRT 2L', 2, 'Pieza', 22, ''],
+  ['SQUIRT 400ml', 26, 'Pieza', 22, ''],
+  ['STRONGBOW GOLD APPLE', 5, 'Pieza', 7, ''],
+  ['STRONGBOW RED BERRIES', 7, 'Pieza', 5, ''],
+  ['STRONGBOW SPARKLING ROSE', 2, 'Pieza', 10, ''],
+  ['VINO TINTO LAMBRUSCO 1L', 1, 'Botella', 1, ''],
+  ['VODKA BATEO ( zaverich )', 1, 'Botella', 1, ''],
+  ['VODKA SMIRNOFF TAMARINDO', 1, 'Botella', 1, ''],
+  ['VOLT BLUE', 5, 'Pieza', 25, '']
 ];
 const KEY = 'pedido_mc_live_2026-12-17';
 const SB_URL = 'https://fhcpiydgsdsjvlrfvisg.supabase.co';
@@ -113,7 +113,7 @@ const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 const CLAVE = 'mc_live_2026-12-17';
 let vals = {};
 try { vals = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { vals = {}; }
-ITEMS.forEach((it, i) => { if (vals[i] === undefined && it[3]) vals[i] = it[3]; });
+ITEMS.forEach((it, i) => { if (vals[i] === undefined && it[4]) vals[i] = it[4]; });
 let saveTimer = null;
 async function subir() {
   try {
@@ -143,7 +143,7 @@ async function bajar() {
 const lista = document.getElementById('lista');
 lista.innerHTML = ITEMS.map((it, i) =>
   '<div class="row" id="row-' + i + '"><div class="info"><div class="nm">' + it[0] + '</div></div>' +
-  '<div class="fl">' + it[1] + '<small>' + it[2] + ' faltan</small></div>' +
+  '<div class="fl">' + it[1] + '<small>faltan · hay ' + (it[3] === null ? '—' : it[3]) + '</small></div>' +
   '<input id="in-' + i + '" type="text" inputmode="text" placeholder="—" value="' + (vals[i] || '') + '" oninput="cambio(' + i + ', this.value)"></div>'
 ).join('');
 
