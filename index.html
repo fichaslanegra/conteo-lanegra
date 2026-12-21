@@ -249,6 +249,7 @@
     <button id="sem-antes">← Antes</button>
     <b id="sem-lbl"></b>
     <button id="sem-despues">Después →</button>
+    <button id="btn-actualizar" onclick="actualizarAdmin()" style="background:#1c2b1c; border:1.5px solid #2ea043; color:#7ee2a0; border-radius:10px; padding:7px 12px; font-weight:900; cursor:pointer;">🔄 Actualizar</button>
   </div>
   <div class="pills">
     <button class="pill" id="pill-cerv" onclick="admSuc('Cervecería')">CERVECERÍA</button>
@@ -634,6 +635,10 @@ function proveedoresCatalogo() {
   });
 }
 
+async function actualizarAdmin() {
+  await cargarAdmin();
+  if (VC_ABIERTO) { await cargarVC(); renderVC(); }
+}
 async function cargarAdmin() {
   if (!PESTANAS.length) await cargarPestanas();
   if (!PRODS.length) {
@@ -872,9 +877,10 @@ async function generarImagenPedido() {
   a.href = cv.toDataURL('image/png');
   a.click();
 }
-function admTab(n) { ADM_TAB = n; renderCompras(); renderProductos(); }
+function admTab(n) { ADM_TAB = n; try { localStorage.setItem('conteo_adm_tab', n || ''); } catch(e) {} renderCompras(); renderProductos(); }
 function admSuc(s) {
   ADM_SUC = s; ADM_TAB = null;
+  try { localStorage.setItem('conteo_adm_suc', s); localStorage.setItem('conteo_adm_tab', ''); } catch(e) {}
   pintarMarca();
   $('pill-cerv').classList.toggle('on', s === 'Cervecería');
   $('pill-live').classList.toggle('on', s === 'Live');
@@ -1254,6 +1260,16 @@ $('mt-eliminar').onclick = async () => {
 if (params.has('admin')) {
   $('vista-conteo').style.display = 'none';
   $('vista-admin').style.display = '';
+  try {
+    const sucG = localStorage.getItem('conteo_adm_suc');
+    if (sucG === 'Cervecería' || sucG === 'Live') {
+      ADM_SUC = sucG;
+      $('pill-cerv').classList.toggle('on', sucG === 'Cervecería');
+      $('pill-live').classList.toggle('on', sucG === 'Live');
+    }
+    const tabG = localStorage.getItem('conteo_adm_tab');
+    if (tabG) ADM_TAB = tabG;
+  } catch(e) {}
   pintarMarca();
   $('sem-antes').onclick = () => { semOff--; cargarAdmin(); if (VC_ABIERTO) cargarVC().then(renderVC); };
   $('sem-despues').onclick = () => { semOff++; cargarAdmin(); if (VC_ABIERTO) cargarVC().then(renderVC); };
