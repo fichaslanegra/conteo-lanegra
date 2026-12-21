@@ -348,6 +348,10 @@ let SUC = null, ROL = null, PRODS = [], ESTADO = {}, EXTRAS = [], TAB_ACTUAL = '
 const params = new URLSearchParams(location.search);
 if (params.get('s') === 'cerveceria') SUC = 'Cervecería';
 if (params.get('s') === 'live') SUC = 'Live';
+try {
+  if (SUC) localStorage.setItem('conteo_suc', SUC);
+  else { const g = localStorage.getItem('conteo_suc'); if (g === 'Cervecería' || g === 'Live') SUC = g; }
+} catch(e) {}
 
 function claveDraft() { return 'conteo_v2_' + SUC + '_' + ROL + '_' + ymd(lunesDe(new Date())); }
 function guardarDraft() { try { localStorage.setItem(claveDraft(), JSON.stringify({ e: ESTADO, x: EXTRAS })); } catch(e) {} }
@@ -374,7 +378,7 @@ function mostrarSuc() {
   $('pantalla-sucursal').style.display = SUC ? 'none' : '';
   $('pantalla-roles').style.display = SUC ? '' : 'none';
 }
-function elegirSuc(s) { SUC = s; mostrarSuc(); }
+function elegirSuc(s) { SUC = s; try { localStorage.setItem('conteo_suc', s); } catch(e) {} mostrarSuc(); }
 function cambiarRol() {
   ROL = null;
   $('pantalla-conteo').style.display = 'none';
