@@ -423,6 +423,8 @@ function pintarBarra() {
 }
 function misProds() { return PRODS.filter(p => (p.area || 'cocina') === ROL); }
 function debeDe(p) { return SUC === 'Cervecería' ? (p.debe_cerveceria || 0) : (p.debe_live || 0); }
+function esTexto(p) { const pv = provDe(p.seccion || ''); return pv === 'Salsa Herv' || pv === 'Salsa Zon'; }
+function contadoSt(st) { return !!st && ((st.hay !== undefined && st.hay !== null) || !!(st.texto && st.texto.trim())); }
 
 function cardHtml(p) {
   return '<div class="prod" id="prod-' + p.id + '">' +
@@ -430,8 +432,10 @@ function cardHtml(p) {
       '<div class="nom">' + p.nombre + '</div>' +
       '<div class="tienes" id="tienes-' + p.id + '"></div>' +
     '</div>' +
-    '<span class="stepper-wrap"><span class="stepper"><button onclick="paso(' + p.id + ',-1)">−</button><input id="hay-' + p.id + '" type="number" inputmode="decimal" placeholder="–" onfocus="this.select()" oninput="cambio(' + p.id + ')"><button onclick="paso(' + p.id + ',1)">+</button></span>' +
-    '<span class="uni-num">' + (p.unidad || '') + '</span></span>' +
+    (esTexto(p)
+      ? '<span style="flex:1; min-width:170px;"><input id="hay-' + p.id + '" type="text" placeholder="¿Cuánto tienes? Escríbelo…" oninput="cambioTexto(' + p.id + ')" style="width:100%; padding:12px; border-radius:12px; border:2px solid #ffc107; background:#1e1a0a; color:#fff; font-size:16px; font-weight:700; font-family:inherit; box-sizing:border-box;"><span class="uni-num" style="display:block; margin-top:4px;">Ej. un galón y medio · tres cuartos</span></span>'
+      : '<span class="stepper-wrap"><span class="stepper"><button onclick="paso(' + p.id + ',-1)">−</button><input id="hay-' + p.id + '" type="number" inputmode="decimal" placeholder="–" onfocus="this.select()" oninput="cambio(' + p.id + ')"><button onclick="paso(' + p.id + ',1)">+</button></span>' +
+    '<span class="uni-num">' + (p.unidad || '') + '</span></span>') +
     '</div>' +
     '<div class="mini-btns">' +
       '<button class="mini-btn" id="bc-' + p.id + '" onclick="toggleCom(' + p.id + ')">💬 Comentario</button>' +
@@ -445,6 +449,7 @@ function pintar() {
   misProds().forEach(p => {
     const st = ESTADO[p.id] || {};
     if (st.hay !== undefined && st.hay !== null) $('hay-' + p.id).value = st.hay;
+    else if (st.texto) $('hay-' + p.id).value = st.texto;
     if (st.com) { $('com-' + p.id).value = st.com; $('combox-' + p.id).classList.add('on'); }
     refrescar(p.id);
   });
@@ -453,11 +458,11 @@ function pintar() {
 function refrescar(id) {
   const st = ESTADO[id] || {};
   const card = $('prod-' + id);
-  const contado = st.hay !== undefined && st.hay !== null;
+  const contado = contadoSt(st);
   card.classList.toggle('ok', contado);
   if (contado) {
     const p = PRODS.find(x => x.id === id);
-    $('tienes-' + id).textContent = '✓ Contado · tienes ' + st.hay + ' ' + ((p && p.unidad) || '');
+    $('tienes-' + id).textContent = st.texto ? ('✓ Contado · tienes ' + st.texto) : ('✓ Contado · tienes ' + st.hay + ' ' + ((p && p.unidad) || ''));
   }
   $('bu-' + id).classList.toggle('on', !!st.urge);
   $('bu-' + id).textContent = st.urge ? '⚠️ ¡URGE!' : '⚠️ URGE';
@@ -478,6 +483,12 @@ function cambio(id) {
   else { const n = parseFloat(String(v).replace(',', '.')); ESTADO[id].hay = isNaN(n) ? 0 : Math.max(0, Math.round(n * 100) / 100); }
   guardarDraft(); refrescar(id); avance();
 }
+function cambioTexto(id) {
+  if (!ESTADO[id]) ESTADO[id] = {};
+  const v = $('hay-' + id).value;
+  if (v.trim()) ESTADO[id].texto = v; else delete ESTADO[id].texto;
+  guardarDraft(); refrescar(id); avance();
+}
 function cambioCom(id) {
   if (!ESTADO[id]) ESTADO[id] = {};
   ESTADO[id].com = $('com-' + id).value;
@@ -491,7 +502,7 @@ function toggleUrge(id) {
 }
 function avance() {
   const total = misProds().length;
-  const n = misProds().filter(p => { const s = ESTADO[p.id]; return s && s.hay !== undefined && s.hay !== null; }).length;
+  const n = misProds().filter(p => contadoSt(ESTADO[p.id])).length;
   const pct = total ? Math.round(n / total * 100) : 0;
   $('prog-bar').style.width = pct + '%';
   $('prog-n').textContent = n + ' de ' + total + ' contados';
@@ -570,7 +581,7 @@ async function enviarUrgente() {
 $('btn-enviar').onclick = async () => {
   if (!SUC || !ROL) return;
   if (TAB_ACTUAL === 'extras') { await enviarUrgente(); return; }
-  const faltan = misProds().filter(p => { const s = ESTADO[p.id]; return !s || s.hay === undefined || s.hay === null; });
+  const faltan = misProds().filter(p => !contadoSt(ESTADO[p.id]));
   if (faltan.length) {
     alert('⛔ Te faltan ' + faltan.length + ' productos por contar. Hay que contar TODO antes de enviar.');
     verTab('contar');
@@ -582,7 +593,7 @@ $('btn-enviar').onclick = async () => {
   b.textContent = 'ENVIANDO…';
   const { data: env, error } = await sb.from('conteo_envios').insert({ sucursal: SUC, rol: ROL, semana: ymd(lunesDe(new Date())), tipo: 'conteo' }).select().single();
   if (error) { alert('Error al enviar: ' + error.message); b.textContent = 'Reintentar'; return; }
-  const items = misProds().map(p => { const s = ESTADO[p.id] || {}; return { envio_id: env.id, producto_id: p.id, nombre: p.nombre, unidad: p.unidad, debe: debeDe(p), hay: s.hay, comentario: s.com || null, urgente: !!s.urge }; });
+  const items = misProds().map(p => { const s = ESTADO[p.id] || {}; return { envio_id: env.id, producto_id: p.id, nombre: p.nombre, unidad: p.unidad, debe: debeDe(p), hay: (s.texto && s.texto.trim()) ? null : s.hay, hay_texto: (s.texto && s.texto.trim()) ? s.texto.trim() : null, comentario: s.com || null, urgente: !!s.urge }; });
   EXTRAS.forEach(x => items.push({ envio_id: env.id, producto_id: null, nombre: x.q, unidad: '', debe: 0, hay: null, comentario: x.c || null, urgente: false }));
   const { error: e2 } = await sb.from('conteo_items').insert(items);
   if (e2) { alert('Error al guardar: ' + e2.message); b.textContent = 'Reintentar'; return; }
@@ -754,10 +765,10 @@ function filasComprar() {
   return ADM_DATA.items.filter(i => i.producto_id && ult.has(i.envio_id)).map(i => {
     const p = prodPorId[i.producto_id] || {};
     const debe = i.debe || 0;
-    const falta = i.hay === null ? 0 : Math.max(debe - i.hay, 0);
+    const falta = i.hay_texto ? 0 : (i.hay === null ? 0 : Math.max(debe - i.hay, 0));
     const urg = !!i.urgente;
     return { ...i, prov: provDe(p.seccion || ''), falta, urg, surtido: !!surt[claveBase + i.producto_id + '|' + i.envio_id] };
-  }).filter(f => f.falta > 0 && !f.surtido && !descartados()[claveBase + f.producto_id]);
+  }).filter(f => (f.falta > 0 || f.hay_texto) && !f.surtido && !descartados()[claveBase + f.producto_id]);
 }
 function renderCompras() {
   const filas = filasComprar();
@@ -794,7 +805,7 @@ function renderCompras() {
     $('adm-compras').innerHTML = '<div style="color:#a89c8c; font-size:13.5px; margin-bottom:8px;">Marca ✅ SÍ / 🚫 NO y escribe cuánto compras de cada uno. La imagen sale <b>solo con los ✅</b>, sin faltantes.</div>' +
       (fs.length ? fs.map(f => { const e = pm[f.producto_id] || { si: 1, cant: '' }; const si = e.si !== 0;
         return '<div class="compra-row" style="' + (si ? '' : 'opacity:.45;') + '"><button onclick="pedSi(' + f.producto_id + ')" style="background:' + (si ? '#0d2417' : '#2a1215') + '; border:1.5px solid ' + (si ? '#2ea043' : '#6e1f1f') + '; color:' + (si ? '#5eead4' : '#ff8a8a') + '; border-radius:10px; padding:9px 10px; font-size:13.5px; cursor:pointer; font-weight:900; font-family:inherit; white-space:nowrap;">' + (si ? '✅ SÍ' : '🚫 NO') + '</button>' +
-        '<div style="flex:1;"><span class="nm">' + f.nombre + '</span><div class="dh">Faltan ' + f.falta + ' ' + (f.unidad || '') + '</div></div>' +
+        '<div style="flex:1;"><span class="nm">' + f.nombre + '</span><div class="dh">' + (f.hay_texto ? ('Hay: <b style="color:#ffd75e;">' + f.hay_texto + '</b> · tú decides cuánto') : ('Faltan ' + f.falta + ' ' + (f.unidad || ''))) + '</div></div>' +
         '<input type="text" placeholder="' + f.falta + '" value="' + String(e.cant || '').replace(/"/g, '&quot;') + '" oninput="pedCant(' + f.producto_id + ', this.value)" style="width:104px; padding:10px 6px; border-radius:10px; border:2px solid #ffc107; background:#1e1a0a; color:#fff; font-size:15px; font-weight:800; text-align:center; font-family:inherit;"></div>';
       }).join('') : '<div class="vacio">Nada por comprar aquí 🎉</div>') +
       '<button class="btn-dl" style="margin-top:10px;" onclick="generarImagenPedido()">⬇️ GENERAR IMAGEN DEL PEDIDO</button>';
@@ -804,9 +815,13 @@ function renderCompras() {
   $('adm-compras').innerHTML = fs.length ? fs.map(f =>
     '<div class="compra-row"><input type="checkbox" class="chk-surt" value="' + f.producto_id + '">' +
     '<div style="flex:1;"><span class="nm">' + f.nombre + '</span>' + (f.urg ? ' <span class="urg">⚠️ URGE</span>' : '') +
-    '<div class="dh">Debe haber ' + f.debe + ' ' + (f.unidad || '') + ' · Hay ' + (f.hay === null ? '—' : f.hay) + '</div>' +
+    (f.hay_texto
+      ? '<div class="dh">Debe haber ' + f.debe + ' ' + (f.unidad || '') + ' · Hay: <b style="color:#ffd75e;">' + f.hay_texto + '</b></div>'
+      : '<div class="dh">Debe haber ' + f.debe + ' ' + (f.unidad || '') + ' · Hay ' + (f.hay === null ? '—' : f.hay) + '</div>') +
     (f.comentario ? '<div class="cm">💬 ' + f.comentario + '</div>' : '') + '</div>' +
-    '<div class="fl"><span class="n">Faltan ' + f.falta + '</span><span class="u">' + (f.unidad || '') + '</span></div>' +
+    (f.hay_texto
+      ? '<div class="fl"><span class="n" style="font-size:14px;">✍️ Texto</span><span class="u">tú decides</span></div>'
+      : '<div class="fl"><span class="n">Faltan ' + f.falta + '</span><span class="u">' + (f.unidad || '') + '</span></div>') +
     '<button onclick="descartar(' + f.producto_id + ', \'' + f.nombre.replace(/'/g, '') + '\', this)" title="No lo voy a comprar" style="background:#2a1215; border:1.5px solid #6e1f1f; color:#ff8a8a; border-radius:10px; padding:8px 10px; font-size:15px; cursor:pointer; font-weight:900;">🗑</button></div>'
   ).join('') : '<div class="vacio">Nada por comprar aquí 🎉</div>';
   const descMap = descartados();
@@ -1046,10 +1061,11 @@ function vcFilas(prov) {
         return { debe, hay: null, falta: 0, urgente: false };
       }
       const debe = it.debe || 0;
+      if (it.hay_texto) return { debe, hay: null, hayTxt: it.hay_texto, falta: 0, urgente: !!it.urgente };
       return { debe, hay: it.hay, falta: excluido ? 0 : Math.max(debe - (it.hay === null ? 0 : it.hay), 0), urgente: !!it.urgente };
     };
     const C = celda('Cervecería'), L = celda('Live');
-    if (C.falta > 0 || L.falta > 0) filas.push({ p, C, L });
+    if (C.falta > 0 || L.falta > 0 || C.hayTxt || L.hayTxt) filas.push({ p, C, L });
   });
   return filas;
 }
@@ -1132,6 +1148,14 @@ async function descargarVC() {
   const celdaNum = (c, cx, clase, nombre) => {
     ctx.fillStyle = '#e8e0d2'; ctx.font = '400 30px system-ui, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(String(c.debe), cx, 0);
+    if (c.hayTxt) {
+      ctx.fillStyle = '#ffd75e'; let fs = 24; ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
+      while (ctx.measureText(c.hayTxt).width > COLN - 6 && fs > 12) { fs -= 2; ctx.font = '800 ' + fs + 'px system-ui, sans-serif'; }
+      ctx.fillText(c.hayTxt, cx + COLN, 0);
+      ctx.fillStyle = clase; ctx.font = '900 30px system-ui, sans-serif';
+      ctx.fillText('—', cx + COLN * 2, 0);
+      return;
+    }
     ctx.fillText(c.hay === null ? '—' : String(c.hay), cx + COLN, 0);
     const urg = c.falta > 0 && ((c.hay !== null && c.hay <= 1) || FRESCOS_VC.includes(nombre.toUpperCase()));
     ctx.fillStyle = clase; ctx.font = '900 30px system-ui, sans-serif';
@@ -1179,6 +1203,7 @@ function renderVC() {
   const grupos = vcGruposDe(filas);
   const celdaHtml = (c, clase, nombre) => {
     const urg = c.falta > 0 && ((c.hay !== null && c.hay <= 1) || FRESCOS_VC.includes(nombre.toUpperCase()));
+    if (c.hayTxt) return '<td>' + c.debe + '</td><td style="font-size:12.5px; color:#ffd75e; font-weight:800;">' + c.hayTxt + '</td><td class="' + clase + '">—</td>';
     const f = (c.urgente && c.falta > 0) ? '<span class="circ-r">' + c.falta + '</span>' : (urg ? '<span class="circ">' + c.falta + '</span>' : String(c.falta));
     return '<td>' + c.debe + '</td><td>' + (c.hay === null ? '—' : c.hay) + '</td><td class="' + clase + '">' + f + '</td>';
   };
