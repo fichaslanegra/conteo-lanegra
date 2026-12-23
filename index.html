@@ -873,8 +873,10 @@ async function generarImagenPedido() {
   if (!rows.length) { alert('No hay productos marcados con ✅ SÍ'); return; }
   const W = 1040, MX = 24, ROWH = 76;
   const logo = await cargarImgVC(ASSETS + (ADM_SUC === 'Live' ? 'logo_live.png' : 'logo_cerveceria.png'));
+  const banda = await cargarImgVC(ASSETS + (ADM_SUC === 'Live' ? 'banda_live.jpg' : 'banda_cerveceria.jpg'));
   const LW = 300, LH = logo ? LW * logo.height / logo.width : 0;
-  const H = 24 + LH + 62 + 40 + 36 + 56 + rows.length * ROWH + 26 + 44;
+  const BH = banda ? Math.round(W * banda.height / banda.width) : 28;
+  const H = 24 + LH + 62 + 40 + 36 + 56 + rows.length * ROWH + 26 + BH + 10;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
   ctx.fillStyle = '#0d0d11'; ctx.fillRect(0, 0, W, H);
@@ -905,11 +907,14 @@ async function generarImagenPedido() {
     fitF(r.cant, bw - 16, 26);
     ctx.fillText(r.cant, bx + bw / 2, ry + ROWH / 2 + 9);
   });
-  const grad = ctx.createLinearGradient(0, 0, W, 0);
-  if (ADM_SUC === 'Live') { grad.addColorStop(0, '#1fae62'); grad.addColorStop(1, '#f7941d'); }
-  else { grad.addColorStop(0, '#1fae62'); grad.addColorStop(1, '#7b2d8b'); }
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, H - 28, W, 28);
+  if (banda) { ctx.drawImage(banda, 0, H - BH, W, BH); }
+  else {
+    const grad = ctx.createLinearGradient(0, 0, W, 0);
+    if (ADM_SUC === 'Live') { grad.addColorStop(0, '#1fae62'); grad.addColorStop(1, '#f7941d'); }
+    else { grad.addColorStop(0, '#1fae62'); grad.addColorStop(1, '#7b2d8b'); }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, H - 28, W, 28);
+  }
   cv.toBlob(b => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(b);
