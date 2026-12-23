@@ -162,6 +162,8 @@
   .circ { border: 2px solid #ffd75e; border-radius: 50%; padding: 0 6px; display: inline-block; min-width: 24px; }
   .circ-r { border: 3px solid #ff3b30; border-radius: 50%; padding: 0 6px; display: inline-block; min-width: 24px; color: #ff6b64; }
   .btn-dl { width: 100%; padding: 13px; border: none; border-radius: 14px; background: #ffd75e; color: #111; font-weight: 900; font-size: 15.5px; cursor: pointer; font-family: inherit; margin-top: 10px; }
+  .btn-3d { background: linear-gradient(180deg, #2e5230, #152619); border: 1.5px solid #3fae5a; color: #8df0ab; border-radius: 10px; padding: 7px 14px; font-weight: 900; cursor: pointer; font-family: inherit; box-shadow: 0 4px 0 #0b2e13, 0 7px 12px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.28); transition: transform .06s ease, box-shadow .06s ease; }
+  .btn-3d:active { transform: translateY(3px); box-shadow: 0 1px 0 #0b2e13, 0 2px 5px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.15); }
   table.vc tr { cursor: pointer; }
   table.vc tr.en-carr td { opacity: .5; }
   table.vc tr.en-carr td.prod { opacity: 1; color: #ff8a8a; text-decoration: line-through; text-decoration-color: #ff3b30; text-decoration-thickness: 3px; }
@@ -249,7 +251,7 @@
     <button id="sem-antes">← Antes</button>
     <b id="sem-lbl"></b>
     <button id="sem-despues">Después →</button>
-    <button id="btn-actualizar" onclick="actualizarAdmin()" style="background:#1c2b1c; border:1.5px solid #2ea043; color:#7ee2a0; border-radius:10px; padding:7px 12px; font-weight:900; cursor:pointer;">🔄 Actualizar</button>
+    <button id="btn-actualizar" class="btn-3d" onclick="actualizarAdmin()">🔄 Actualizar</button>
   </div>
   <div class="pills">
     <button class="pill" id="pill-cerv" onclick="admSuc('Cervecería')">CERVECERÍA</button>
@@ -651,8 +653,16 @@ function proveedoresCatalogo() {
 }
 
 async function actualizarAdmin() {
-  await cargarAdmin();
-  if (VC_ABIERTO) { await cargarVC(); renderVC(); }
+  const b = $('btn-actualizar');
+  if (b) { b.disabled = true; b.textContent = '⏳ Actualizando…'; }
+  try {
+    await cargarAdmin();
+    if (VC_ABIERTO) { await cargarVC(); renderVC(); }
+    if (b) b.textContent = '✅ Actualizado';
+  } catch (e) {
+    if (b) b.textContent = '⚠️ No se pudo';
+  }
+  setTimeout(() => { if (b) { b.disabled = false; b.textContent = '🔄 Actualizar'; } }, 1400);
 }
 async function cargarAdmin() {
   if (!PESTANAS.length) await cargarPestanas();
