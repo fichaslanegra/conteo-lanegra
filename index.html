@@ -829,6 +829,8 @@ function renderCompras() {
   $('adm-compras-titulo').textContent = ADM_TAB ? ('Por comprar en ' + ADM_TAB) : 'Por comprar';
   const fs = (ADM_TAB ? (provs[ADM_TAB] || []) : []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
   PED_FS = fs;
+  const pmN = pedMap();
+  fs.forEach(f => f.marcada = !!(pmN[f.producto_id] && pmN[f.producto_id].si === 0));
   const fsT = fs.map(f => ({ ...f, esSurt: false })).concat(filasSurtidasTab()).sort((a, b) => a.nombre.localeCompare(b.nombre));
   if (PED_ON) {
     const pm = pedMap();
@@ -843,7 +845,7 @@ function renderCompras() {
     return;
   }
   $('adm-compras').innerHTML = (fsT.length ? fsT.map(f => f.esSurt ? ('<div class="compra-row" style="opacity:.5;"><div style="flex:1;"><span class="nm" style="text-decoration:line-through; text-decoration-color:#ff3b30; text-decoration-thickness:2.5px;">' + f.nombre + '</span><div class="dh">Debe haber ' + (f.debe || 0) + ' ' + (f.unidad || '') + ' · Hay ' + (f.hay === null ? '—' : f.hay) + '</div></div><div class="fl"><span class="n" style="font-size:14px; color:#ff8a8a;">✅ SURTIDO</span></div><button onclick="deshacerSurtido(' + f.producto_id + ', ' + f.envio_id + ')" title="Deshacer surtido" style="background:#232329; border:1.5px solid #3a3a44; color:#e8e0d2; border-radius:10px; padding:8px 10px; font-size:14px; cursor:pointer; font-weight:900;">↩</button></div>') : (
-    '<div class="compra-row" onclick="toggleSel(this, event)" style="cursor:pointer;"><input type="checkbox" class="chk-surt" value="' + f.producto_id + '" style="display:none;">' +
+    '<div class="compra-row' + (f.marcada ? ' marcada' : '') + '" data-pid="' + f.producto_id + '" onclick="toggleSel(this, event)" style="cursor:pointer;">' +
     '<div style="flex:1;"><span class="nm">' + f.nombre + '</span>' + (f.urg ? ' <span class="urg">⚠️ URGE</span>' : '') +
     (f.hay_texto
       ? '<div class="dh">Debe haber ' + f.debe + ' ' + (f.unidad || '') + ' · Hay: <b style="color:#ffd75e;">' + f.hay_texto + '</b></div>'
@@ -954,13 +956,12 @@ function admSuc(s) {
 }
 let SURTIR_ARMADO = false, SURTIR_TIMER = null;
 function marcarSurtido() {
-  let marcados = [...document.querySelectorAll('.chk-surt:checked')].map(c => +c.value);
-  const esTodo = !marcados.length;
-  if (esTodo) marcados = filasComprar().filter(f => f.prov === ADM_TAB).map(f => f.producto_id);
-  if (!marcados.length) { alert('No hay nada por surtir en esta pestaña.'); return; }
-  if (esTodo && !SURTIR_ARMADO) {
+  const pmS = pedMap();
+  const marcados = filasComprar().filter(f => f.prov === ADM_TAB && !(pmS[f.producto_id] && pmS[f.producto_id].si === 0)).map(f => f.producto_id);
+  if (!marcados.length) { alert('No hay nada por surtir en esta pestaña (todo está marcado en rojo).'); return; }
+  if (!SURTIR_ARMADO) {
     SURTIR_ARMADO = true;
-    const bl = $('btn-yasurti-lista'); if (bl) bl.textContent = '⚠️ ¿Surtir toda esta tabla? Toca otra vez';
+    const bl = $('btn-yasurti-lista'); if (bl) bl.textContent = '⚠️ ¿Surtir lo NO marcado de esta tabla? Toca otra vez';
     clearTimeout(SURTIR_TIMER);
     SURTIR_TIMER = setTimeout(() => { SURTIR_ARMADO = false; const b2 = $('btn-yasurti-lista'); if (b2) b2.textContent = '✅ YA LO SURTÍ'; }, 4000);
     return;
@@ -1000,9 +1001,11 @@ function surtidasHtml() {
 }
 function toggleSel(row, ev) {
   if (ev && ev.target && ev.target.closest && ev.target.closest('button')) return;
-  const chk = row.querySelector('.chk-surt');
-  if (chk) chk.checked = !chk.checked;
-  row.classList.toggle('marcada', chk ? chk.checked : false);
+  const pid = +row.dataset.pid;
+  const m = pedMap()[pid];
+  const nuevo = (m && m.si === 0) ? 1 : 0;
+  pedSet(pid, 'si', nuevo);
+  row.classList.toggle('marcada', nuevo === 0);
 }
 function deshacerSurtidoTab() {
   if (!confirm('¿Deshacer lo surtido de ' + ADM_TAB + '?')) return;
