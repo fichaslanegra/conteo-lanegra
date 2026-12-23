@@ -269,7 +269,7 @@
     <button class="btn-edit-tab" onclick="abrirModalTab(false)">Editar pestaña</button>
     <button class="btn-edit-tab" id="btn-ped-img" onclick="pedToggle()">🖼️ PEDIDO FINAL</button>
   </div>
-  <p class="sec-d">Toca un producto para quitarlo de la lista. Lo que quede es tu pedido final.</p>
+  <p class="sec-d">Toca un producto para marcarlo en rojo: ese ya no sale en el pedido final.</p>
   <div class="prov-tabs" id="adm-tabs"></div>
   <div class="adm-card" id="adm-compras"></div>
   <div id="adm-extras"></div>
@@ -790,7 +790,6 @@ function filasComprar() {
   }).filter(f => (f.falta > 0 || f.hay_texto) && !f.surtido && !descartados()[claveBase + f.producto_id]);
 }
 function renderCompras() {
-  migrarDepuracion();
   const filas = filasComprar();
   const provs = {};
   filas.forEach(f => { (provs[f.prov] = provs[f.prov] || []).push(f); });
@@ -830,21 +829,25 @@ function renderCompras() {
   $('adm-compras-titulo').textContent = ADM_TAB ? ((PED_ON ? 'PEDIDO FINAL · ' : 'DEPURACIÓN · ') + ADM_TAB) : 'DEPURACIÓN';
   const fs = (ADM_TAB ? (provs[ADM_TAB] || []) : []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
   PED_FS = fs;
+  const pmN = pedMap();
+  fs.forEach(f => f.marcada = !!(pmN[f.producto_id] && pmN[f.producto_id].si === 0));
   const fsT = fs.map(f => ({ ...f, esSurt: false })).concat(filasSurtidasTab()).sort((a, b) => a.nombre.localeCompare(b.nombre));
   if (PED_ON) {
     const pm = pedMap();
-    $('adm-compras').innerHTML = '<div style="color:#a89c8c; font-size:13.5px; margin-bottom:8px;">Marca ✅ SÍ / 🚫 NO y escribe cuánto compras de cada uno. La imagen sale <b>solo con los ✅</b>, sin faltantes.</div>' +
-      (fs.length ? fs.map(f => { const e = pm[f.producto_id] || { si: 1, cant: '' }; const si = e.si !== 0;
-        return '<div class="compra-row" style="' + (si ? '' : 'opacity:.45;') + '"><button onclick="pedSi(' + f.producto_id + ')" style="background:' + (si ? '#0d2417' : '#2a1215') + '; border:1.5px solid ' + (si ? '#2ea043' : '#6e1f1f') + '; color:' + (si ? '#5eead4' : '#ff8a8a') + '; border-radius:10px; padding:9px 10px; font-size:13.5px; cursor:pointer; font-weight:900; font-family:inherit; white-space:nowrap;">' + (si ? '✅ SÍ' : '🚫 NO') + '</button>' +
+    const fsP = fs.filter(f => { const e = pm[f.producto_id]; return !e || e.si !== 0; });
+    PED_FS = fsP;
+    $('adm-compras').innerHTML = '<div style="color:#a89c8c; font-size:13.5px; margin-bottom:8px;">Aquí solo aparecen los que <b>NO</b> marcaste en rojo en la depuración. Escribe cuánto compras de cada uno.</div>' +
+      (fsP.length ? fsP.map(f => { const e = pm[f.producto_id] || { si: 1, cant: '' };
+        return '<div class="compra-row">' +
         '<div style="flex:1;"><span class="nm">' + f.nombre + '</span><div class="dh">' + (f.hay_texto ? ('Hay: <b style="color:#ffd75e;">' + f.hay_texto + '</b> · tú decides cuánto') : ('Hay ' + (f.hay === null || f.hay === undefined ? '—' : f.hay) + ' · Faltan ' + f.falta + ' ' + (f.unidad || ''))) + '</div></div>' +
         '<input type="text" placeholder="' + (f.hay_texto ? '¿cuánto?' : f.falta) + '" value="' + String(e.cant || '').replace(/"/g, '&quot;') + '" oninput="pedCant(' + f.producto_id + ', this.value)" style="width:104px; padding:10px 6px; border-radius:10px; border:2px solid #ffc107; background:#1e1a0a; color:#fff; font-size:15px; font-weight:800; text-align:center; font-family:inherit;"></div>';
-      }).join('') : '<div class="vacio">Nada por comprar aquí 🎉</div>') +
+      }).join('') : '<div class="vacio">Nada en el pedido final 🎉</div>') +
       '<button class="btn-dl" style="margin-top:10px;" onclick="generarImagenPedido()">⬇️ GENERAR PEDIDO FINAL</button>';
     $('adm-extras').innerHTML = '';
     return;
   }
   $('adm-compras').innerHTML = (fsT.length ? fsT.map(f => f.esSurt ? ('<div class="compra-row" style="opacity:.5;"><div style="flex:1;"><span class="nm" style="text-decoration:line-through; text-decoration-color:#ff3b30; text-decoration-thickness:2.5px;">' + f.nombre + '</span><div class="dh">Debe haber ' + (f.debe || 0) + ' ' + (f.unidad || '') + ' · Hay ' + (f.hay === null ? '—' : f.hay) + '</div></div><div class="fl"><span class="n" style="font-size:14px; color:#ff8a8a;">✅ SURTIDO</span></div><button onclick="deshacerSurtido(' + f.producto_id + ', ' + f.envio_id + ')" title="Deshacer surtido" style="background:#232329; border:1.5px solid #3a3a44; color:#e8e0d2; border-radius:10px; padding:8px 10px; font-size:14px; cursor:pointer; font-weight:900;">↩</button></div>') : (
-    '<div class="compra-row" data-pid="' + f.producto_id + '" onclick="toggleSel(this, event)" style="cursor:pointer;">' +
+    '<div class="compra-row' + (f.marcada ? ' marcada' : '') + '" data-pid="' + f.producto_id + '" onclick="toggleSel(this, event)" style="cursor:pointer;">' +
     '<div style="flex:1;"><span class="nm">' + f.nombre + '</span>' + (f.urg ? ' <span class="urg">⚠️ URGE</span>' : '') +
     (f.hay_texto
       ? '<div class="dh">Debe haber ' + f.debe + ' ' + (f.unidad || '') + ' · Hay: <b style="color:#ffd75e;">' + f.hay_texto + '</b></div>'
@@ -861,7 +864,7 @@ function renderCompras() {
   const descTab = ADM_DATA.items.filter(i => i.producto_id && descMap[claveB + i.producto_id] && provDe((prodPorId2[i.producto_id] || {}).seccion || '') === ADM_TAB)
     .filter((v, ix, a) => a.findIndex(x => x.producto_id === v.producto_id) === ix);
   if (descTab.length) {
-    $('adm-compras').innerHTML += '<div style="border-top:1px solid #26262e; margin-top:6px; padding-top:10px;"><div style="color:#a89c8c; font-size:13px; font-weight:800; margin-bottom:6px;">🗑 Quitados en la depuración</div>' +
+    $('adm-compras').innerHTML += '<div style="border-top:1px solid #26262e; margin-top:6px; padding-top:10px;"><div style="color:#a89c8c; font-size:13px; font-weight:800; margin-bottom:6px;">🗑 Descartados (no se compran)</div>' +
       descTab.map(i => '<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 0;"><span style="color:#a89c8c; text-decoration:line-through;">' + i.nombre + '</span><button onclick="restaurar(' + i.producto_id + ')" style="background:#232329; color:#e8e0d2; border:1.5px solid #3a3a44; border-radius:99px; padding:5px 12px; font-weight:800; font-size:12.5px; cursor:pointer; font-family:inherit;">↩ Restaurar</button></div>').join('') + '</div>';
   }
   const extras = ADM_DATA.items.filter(i => !i.producto_id && !i.urgente);
@@ -955,11 +958,12 @@ function admSuc(s) {
 }
 let SURTIR_ARMADO = false, SURTIR_TIMER = null;
 function marcarSurtido() {
-  const marcados = filasComprar().filter(f => f.prov === ADM_TAB).map(f => f.producto_id);
-  if (!marcados.length) { alert('No hay nada por surtir en esta pestaña.'); return; }
+  const pmS = pedMap();
+  const marcados = filasComprar().filter(f => f.prov === ADM_TAB && !(pmS[f.producto_id] && pmS[f.producto_id].si === 0)).map(f => f.producto_id);
+  if (!marcados.length) { alert('No hay nada por surtir en esta pestaña (todo está marcado en rojo).'); return; }
   if (!SURTIR_ARMADO) {
     SURTIR_ARMADO = true;
-    const bl = $('btn-yasurti-lista'); if (bl) bl.textContent = '⚠️ ¿Surtir toda esta tabla? Toca otra vez';
+    const bl = $('btn-yasurti-lista'); if (bl) bl.textContent = '⚠️ ¿Surtir lo NO marcado en rojo? Toca otra vez';
     clearTimeout(SURTIR_TIMER);
     SURTIR_TIMER = setTimeout(() => { SURTIR_ARMADO = false; const b2 = $('btn-yasurti-lista'); if (b2) b2.textContent = '✅ YA LO SURTÍ'; }, 4000);
     return;
@@ -999,23 +1003,11 @@ function surtidasHtml() {
 }
 function toggleSel(row, ev) {
   if (ev && ev.target && ev.target.closest && ev.target.closest('button')) return;
-  quitarDeLista(+row.dataset.pid);
-}
-function quitarDeLista(id) {
-  const d = descartados();
-  d[ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|' + id] = true;
-  try { localStorage.setItem(DESC_KEY, JSON.stringify(d)); } catch(e) {}
-  renderCompras(); renderUltimos();
-}
-function migrarDepuracion() {
-  if (!ADM_TAB || ADM_TAB === '__URG') return;
-  const flag = 'conteo_depur_migrado_' + pedClave();
-  try { if (localStorage.getItem(flag)) return; } catch(e) { return; }
-  const pm = pedMap();
-  const d = descartados();
-  const base = ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|';
-  Object.keys(pm).forEach(pid => { if (pm[pid] && pm[pid].si === 0) d[base + pid] = true; });
-  try { localStorage.setItem(DESC_KEY, JSON.stringify(d)); localStorage.setItem(flag, '1'); } catch(e) {}
+  const pid = +row.dataset.pid;
+  const m = pedMap()[pid];
+  const nuevo = (m && m.si === 0) ? 1 : 0;
+  pedSet(pid, 'si', nuevo);
+  row.classList.toggle('marcada', nuevo === 0);
 }
 function deshacerSurtidoTab() {
   if (!confirm('¿Deshacer lo surtido de ' + ADM_TAB + '?')) return;
