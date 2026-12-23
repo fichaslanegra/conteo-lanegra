@@ -750,15 +750,21 @@ function renderUltimos() {
     const its = ADM_DATA.items.filter(i => i.envio_id === e.id && i.producto_id);
     const prodPorId = {}; PRODS.forEach(p => prodPorId[p.id] = p);
     const desc = descartados();
-    const pendientes = its.some(i => {
-      const falta = i.hay === null ? 0 : Math.max((i.debe || 0) - i.hay, 0);
-      return falta > 0 && !surt[claveBase + i.producto_id + '|' + i.envio_id] && !desc[claveBase + i.producto_id];
+    let totS = 0, surS = 0;
+    its.forEach(i => {
+      const falta = i.hay_texto ? 1 : (i.hay === null ? 0 : Math.max((i.debe || 0) - i.hay, 0));
+      if (falta <= 0 || desc[claveBase + i.producto_id]) return;
+      totS++;
+      if (surt[claveBase + i.producto_id + '|' + i.envio_id]) surS++;
     });
+    const pct = totS ? Math.round(surS / totS * 100) : 100;
+    const barra = !its.length ? '' : (totS === 0
+      ? '<span class="badge-ok">Sin faltantes ✓</span>'
+      : '<div style="min-width:128px;"><div style="font-size:12px; font-weight:900; text-align:right; color:' + (pct === 100 ? '#5eead4' : '#ffd75e') + ';">' + (pct === 100 ? '✓ Surtido 100%' : pct + '% surtido') + '</div><div style="height:9px; background:#26262e; border-radius:99px; overflow:hidden; margin-top:3px;"><div style="height:100%; width:' + pct + '%; background:linear-gradient(90deg,#2ea043,#5eead4); border-radius:99px;"></div></div></div>');
     const f = new Date(e.creado);
     const fecha = f.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + f.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
     return '<div class="ult-row"><div><div style="font-weight:800; font-size:16px;">' + ROLES_NOMBRE[r] + '</div>' +
-      '<div class="d">Enviado: ' + fecha + '</div></div>' +
-      (its.length ? (pendientes ? '<span class="badge-surt">Por surtir</span>' : '<span class="badge-ok">Surtido ✓</span>') : '') + '</div>';
+      '<div class="d">Enviado: ' + fecha + '</div></div>' + barra + '</div>';
   }).join('');
   $('adm-ultimos').innerHTML = '<h3 style="margin:0 0 2px; font-size:18px;">' + ADM_SUC.toUpperCase() + '</h3>' + filas;
 }
