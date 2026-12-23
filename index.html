@@ -869,12 +869,12 @@ async function generarImagenPedido() {
   const sinCant = (PED_FS || []).filter(f => { const e = pm[f.producto_id]; return f.hay_texto && (!e || e.si !== 0) && !String((e || {}).cant || '').trim(); });
   if (sinCant.length) { alert('Escribe cuánto compras de: ' + sinCant.map(f => f.nombre).join(', ') + ' (o márcalos 🚫 NO)'); return; }
   const rows = (PED_FS || []).filter(f => { const e = pm[f.producto_id]; return !e || e.si !== 0; })
-    .map(f => { const e = pm[f.producto_id] || {}; return { nombre: f.nombre, hay: f.hay_texto ? f.hay_texto : (f.hay === null || f.hay === undefined ? '—' : String(f.hay)), cant: String(e.cant || '').trim() || (f.falta + ' ' + (f.unidad || '')).trim() }; });
+    .map(f => { const e = pm[f.producto_id] || {}; return { nombre: f.nombre, cant: String(e.cant || '').trim() || (f.falta + ' ' + (f.unidad || '')).trim() }; });
   if (!rows.length) { alert('No hay productos marcados con ✅ SÍ'); return; }
   const W = 1040, MX = 24, ROWH = 76;
   const logo = await cargarImgVC(ASSETS + (ADM_SUC === 'Live' ? 'logo_live.png' : 'logo_cerveceria.png'));
   const LW = 300, LH = logo ? LW * logo.height / logo.width : 0;
-  const H = 24 + LH + 62 + 40 + 56 + rows.length * ROWH + 26;
+  const H = 24 + LH + 62 + 40 + 36 + 56 + rows.length * ROWH + 26 + 44;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
   ctx.fillStyle = '#0d0d11'; ctx.fillRect(0, 0, W, H);
@@ -884,22 +884,20 @@ async function generarImagenPedido() {
   ctx.fillText('PEDIDO · ' + (ADM_TAB || '').toUpperCase(), W / 2, y + 42); y += 62;
   ctx.fillStyle = '#d8d0c2'; ctx.font = '400 25px system-ui, sans-serif';
   ctx.fillText(ADM_SUC + ' — pedido final', W / 2, y + 28); y += 40;
+  ctx.fillStyle = '#ffd75e'; ctx.font = '700 24px system-ui, sans-serif';
+  ctx.fillText('📍 Entregar en: ' + (ADM_SUC === 'Live' ? 'LANEGRA Live · Calzada San Juan 35, San Juan de Dios' : 'LANEGRA Cervecería · Plaza Scalier, Los Reyes'), W / 2, y + 26); y += 36;
   ctx.textAlign = 'left'; ctx.fillStyle = '#a89c8c'; ctx.font = '800 23px system-ui, sans-serif';
   ctx.fillText('PRODUCTO', MX + 12, y + 34);
   ctx.fillStyle = '#ffc107'; ctx.textAlign = 'center';
-  ctx.fillText('HAY', W - MX - 300, y + 34);
-  ctx.fillText('COMPRO', W - MX - 105, y + 34); y += 46;
+  ctx.fillText('PEDIDO', W - MX - 105, y + 34); y += 46;
   ctx.strokeStyle = '#3c3c46'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(MX, y); ctx.lineTo(W - MX, y); ctx.stroke(); y += 10;
   const fitF = (txt, maxW, base) => { let sz = base; while (sz > 13) { ctx.font = '800 ' + sz + 'px system-ui, sans-serif'; if (ctx.measureText(txt).width <= maxW) break; sz -= 1; } return sz; };
   rows.forEach((r, i) => {
     const ry = y + i * ROWH;
     if (i % 2 === 0) { ctx.fillStyle = '#16161d'; ctx.beginPath(); ctx.roundRect(MX - 6, ry + 4, W - (MX - 6) * 2, ROWH - 8, 10); ctx.fill(); }
     ctx.textAlign = 'left'; ctx.fillStyle = '#f0ebe1';
-    fitF(r.nombre, 560, 29);
+    fitF(r.nombre, 720, 29);
     ctx.fillText(r.nombre, MX + 12, ry + ROWH / 2 + 10);
-    ctx.fillStyle = '#ffd75e'; ctx.textAlign = 'center';
-    fitF(r.hay, 150, 26);
-    ctx.fillText(r.hay, W - MX - 300, ry + ROWH / 2 + 9);
     const bx = W - MX - 210, bw = 210, bh = ROWH - 20;
     ctx.fillStyle = '#0d1e14'; ctx.beginPath(); ctx.roundRect(bx, ry + 10, bw, bh, 10); ctx.fill();
     ctx.strokeStyle = '#2ea043'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(bx, ry + 10, bw, bh, 10); ctx.stroke();
@@ -907,6 +905,11 @@ async function generarImagenPedido() {
     fitF(r.cant, bw - 16, 26);
     ctx.fillText(r.cant, bx + bw / 2, ry + ROWH / 2 + 9);
   });
+  const grad = ctx.createLinearGradient(0, 0, W, 0);
+  if (ADM_SUC === 'Live') { grad.addColorStop(0, '#1fae62'); grad.addColorStop(1, '#f7941d'); }
+  else { grad.addColorStop(0, '#1fae62'); grad.addColorStop(1, '#7b2d8b'); }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, H - 28, W, 28);
   cv.toBlob(b => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(b);
