@@ -824,7 +824,7 @@ function renderCompras() {
     $('adm-extras').innerHTML = '';
     return;
   }
-  $('adm-compras').innerHTML = fs.length ? fs.map(f =>
+  $('adm-compras').innerHTML = (fs.length ? fs.map(f =>
     '<div class="compra-row"><input type="checkbox" class="chk-surt" value="' + f.producto_id + '">' +
     '<div style="flex:1;"><span class="nm">' + f.nombre + '</span>' + (f.urg ? ' <span class="urg">⚠️ URGE</span>' : '') +
     (f.hay_texto
@@ -835,7 +835,7 @@ function renderCompras() {
       ? '<div class="fl"><span class="n" style="font-size:14px;">✍️ Texto</span><span class="u">tú decides</span></div>'
       : '<div class="fl"><span class="n">Faltan ' + f.falta + '</span><span class="u">' + (f.unidad || '') + '</span></div>') +
     '<button onclick="descartar(' + f.producto_id + ', \'' + f.nombre.replace(/'/g, '') + '\', this)" title="No lo voy a comprar" style="background:#2a1215; border:1.5px solid #6e1f1f; color:#ff8a8a; border-radius:10px; padding:8px 10px; font-size:15px; cursor:pointer; font-weight:900;">🗑</button></div>'
-  ).join('') : '<div class="vacio">Nada por comprar aquí 🎉</div>';
+  ).join('') : '<div class="vacio">Nada por comprar aquí 🎉</div>') + (fs.length ? '<button class="btn-yasurti" id="btn-yasurti-lista" style="width:100%;" onclick="marcarSurtido()">✅ YA LO SURTÍ</button>' : '') + surtidasHtml();
   const descMap = descartados();
   const claveB = ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|';
   const prodPorId2 = {}; PRODS.forEach(p => prodPorId2[p.id] = p);
@@ -942,10 +942,9 @@ function marcarSurtido() {
   if (!marcados.length) { alert('No hay nada por surtir en esta sucursal.'); return; }
   if (esTodo && !SURTIR_ARMADO) {
     SURTIR_ARMADO = true;
-    const b = $('btn-yasurti');
-    if (b) b.textContent = '⚠️ ¿Surtir TODO? Toca otra vez';
+    document.querySelectorAll('.btn-yasurti').forEach(b => b.textContent = '⚠️ ¿Surtir TODO? Toca otra vez');
     clearTimeout(SURTIR_TIMER);
-    SURTIR_TIMER = setTimeout(() => { SURTIR_ARMADO = false; const b2 = $('btn-yasurti'); if (b2) b2.textContent = 'Ya lo surtí'; }, 4000);
+    SURTIR_TIMER = setTimeout(() => { SURTIR_ARMADO = false; const b1 = $('btn-yasurti'); if (b1) b1.textContent = 'Ya lo surtí'; const b2 = $('btn-yasurti-lista'); if (b2) b2.textContent = '✅ YA LO SURTÍ'; }, 4000);
     return;
   }
   SURTIR_ARMADO = false;
@@ -955,6 +954,36 @@ function marcarSurtido() {
   const surt = surtidos();
   const claveBase = ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|';
   marcados.forEach(id => { if (envioDe[id]) surt[claveBase + id + '|' + envioDe[id]] = true; });
+  try { localStorage.setItem(SURT_KEY, JSON.stringify(surt)); } catch(e) {}
+  renderCompras();
+  renderUltimos();
+}
+function filasSurtidasTab() {
+  const surt = surtidos();
+  const ult = ultConteoIds();
+  const claveBase = ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|';
+  const prodPorId = {}; PRODS.forEach(p => prodPorId[p.id] = p);
+  return ADM_DATA.items.filter(i => i.producto_id && ult.has(i.envio_id)).map(i => {
+    const p = prodPorId[i.producto_id] || {};
+    const debe = i.debe || 0;
+    const falta = i.hay_texto ? 0 : (i.hay === null ? 0 : Math.max(debe - i.hay, 0));
+    return { ...i, prov: provDe(p.seccion || ''), falta, esSurt: !!surt[claveBase + i.producto_id + '|' + i.envio_id] };
+  }).filter(f => f.prov === ADM_TAB && f.esSurt && (f.falta > 0 || f.hay_texto) && !descartados()[claveBase + f.producto_id])
+    .sort((a, b) => a.nombre.localeCompare(b.nombre));
+}
+function surtidasHtml() {
+  const st = filasSurtidasTab();
+  if (!st.length) return '';
+  return '<div style="border-top:1px solid #26262e; margin-top:10px; padding-top:10px;"><div style="color:#a89c8c; font-size:13px; font-weight:800; margin-bottom:6px;">✅ Ya surtidos</div>' +
+    st.map(f => '<div class="compra-row" style="opacity:.5;"><div style="flex:1;"><span class="nm" style="text-decoration:line-through; text-decoration-color:#ff3b30; text-decoration-thickness:2.5px;">' + f.nombre + '</span>' +
+      '<div class="dh">Debe haber ' + (f.debe || 0) + ' ' + (f.unidad || '') + ' · Hay ' + (f.hay === null ? '—' : f.hay) + '</div></div>' +
+      '<div class="fl"><span class="n" style="font-size:14px; color:#ff8a8a;">✅ SURTIDO</span></div>' +
+      '<button onclick="deshacerSurtido(' + f.producto_id + ', ' + f.envio_id + ')" title="Deshacer surtido" style="background:#232329; border:1.5px solid #3a3a44; color:#e8e0d2; border-radius:10px; padding:8px 10px; font-size:14px; cursor:pointer; font-weight:900;">↩</button></div>').join('') + '</div>';
+}
+function deshacerSurtido(pid, envioId) {
+  const surt = surtidos();
+  const claveBase = ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|';
+  delete surt[claveBase + pid + '|' + envioId];
   try { localStorage.setItem(SURT_KEY, JSON.stringify(surt)); } catch(e) {}
   renderCompras();
   renderUltimos();
