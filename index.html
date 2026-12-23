@@ -859,7 +859,7 @@ async function generarImagenPedido() {
   const sinCant = (PED_FS || []).filter(f => { const e = pm[f.producto_id]; return f.hay_texto && (!e || e.si !== 0) && !String((e || {}).cant || '').trim(); });
   if (sinCant.length) { alert('Escribe cuánto compras de: ' + sinCant.map(f => f.nombre).join(', ') + ' (o márcalos 🚫 NO)'); return; }
   const rows = (PED_FS || []).filter(f => { const e = pm[f.producto_id]; return !e || e.si !== 0; })
-    .map(f => { const e = pm[f.producto_id] || {}; return { nombre: f.nombre, cant: String(e.cant || '').trim() || (f.falta + ' ' + (f.unidad || '')).trim() }; });
+    .map(f => { const e = pm[f.producto_id] || {}; return { nombre: f.nombre, hay: f.hay_texto ? f.hay_texto : (f.hay === null || f.hay === undefined ? '—' : String(f.hay)), cant: String(e.cant || '').trim() || (f.falta + ' ' + (f.unidad || '')).trim() }; });
   if (!rows.length) { alert('No hay productos marcados con ✅ SÍ'); return; }
   const W = 1040, MX = 24, ROWH = 76;
   const logo = await cargarImgVC(ASSETS + (ADM_SUC === 'Live' ? 'logo_live.png' : 'logo_cerveceria.png'));
@@ -877,6 +877,7 @@ async function generarImagenPedido() {
   ctx.textAlign = 'left'; ctx.fillStyle = '#a89c8c'; ctx.font = '800 23px system-ui, sans-serif';
   ctx.fillText('PRODUCTO', MX + 12, y + 34);
   ctx.fillStyle = '#ffc107'; ctx.textAlign = 'center';
+  ctx.fillText('HAY', W - MX - 300, y + 34);
   ctx.fillText('COMPRO', W - MX - 105, y + 34); y += 46;
   ctx.strokeStyle = '#3c3c46'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(MX, y); ctx.lineTo(W - MX, y); ctx.stroke(); y += 10;
   const fitF = (txt, maxW, base) => { let sz = base; while (sz > 13) { ctx.font = '800 ' + sz + 'px system-ui, sans-serif'; if (ctx.measureText(txt).width <= maxW) break; sz -= 1; } return sz; };
@@ -884,8 +885,11 @@ async function generarImagenPedido() {
     const ry = y + i * ROWH;
     if (i % 2 === 0) { ctx.fillStyle = '#16161d'; ctx.beginPath(); ctx.roundRect(MX - 6, ry + 4, W - (MX - 6) * 2, ROWH - 8, 10); ctx.fill(); }
     ctx.textAlign = 'left'; ctx.fillStyle = '#f0ebe1';
-    fitF(r.nombre, 720, 29);
+    fitF(r.nombre, 560, 29);
     ctx.fillText(r.nombre, MX + 12, ry + ROWH / 2 + 10);
+    ctx.fillStyle = '#ffd75e'; ctx.textAlign = 'center';
+    fitF(r.hay, 150, 26);
+    ctx.fillText(r.hay, W - MX - 300, ry + ROWH / 2 + 9);
     const bx = W - MX - 210, bw = 210, bh = ROWH - 20;
     ctx.fillStyle = '#0d1e14'; ctx.beginPath(); ctx.roundRect(bx, ry + 10, bw, bh, 10); ctx.fill();
     ctx.strokeStyle = '#2ea043'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(bx, ry + 10, bw, bh, 10); ctx.stroke();
