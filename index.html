@@ -312,6 +312,8 @@
     <h3 id="mp-titulo" style="margin:0;">Editar producto</h3>
     <label>Nombre</label>
     <input id="mp-nombre" placeholder="Ej. Aceite vegetal">
+    <label>Nombre para el proveedor (opcional)</label>
+    <input id="mp-nombre-prov" placeholder="Como lo conoce el proveedor; si va vacío sale el nombre normal">
     <div class="row2">
       <div><label>Unidad</label><select id="mp-unidad"></select></div>
       <div><label>Área</label><select id="mp-area"><option value="cocina">Cocina</option><option value="barra">Barra</option><option value="meseros">Meseros</option></select></div>
@@ -869,7 +871,7 @@ async function generarImagenPedido() {
   const sinCant = (PED_FS || []).filter(f => { const e = pm[f.producto_id]; return f.hay_texto && (!e || e.si !== 0) && !String((e || {}).cant || '').trim(); });
   if (sinCant.length) { alert('Escribe cuánto compras de: ' + sinCant.map(f => f.nombre).join(', ') + ' (o márcalos 🚫 NO)'); return; }
   const rows = (PED_FS || []).filter(f => { const e = pm[f.producto_id]; return !e || e.si !== 0; })
-    .map(f => { const e = pm[f.producto_id] || {}; return { nombre: f.nombre, cant: String(e.cant || '').trim() || (f.falta + ' ' + (f.unidad || '')).trim() }; });
+    .map(f => { const e = pm[f.producto_id] || {}; const pr = PRODS.find(x => x.id === f.producto_id) || {}; return { nombre: (pr.nombre_proveedor || f.nombre), cant: String(e.cant || '').trim() || (f.falta + ' ' + (f.unidad || '')).trim() }; });
   if (!rows.length) { alert('No hay productos marcados con ✅ SÍ'); return; }
   const W = 1040, MX = 24, ROWH = 76;
   const logo = await cargarImgVC(ASSETS + (ADM_SUC === 'Live' ? 'logo_live.png' : 'logo_cerveceria.png'));
@@ -990,6 +992,7 @@ function abrirModal(id) {
   $('mp-unidad').innerHTML = '<option value="">Elige una unidad</option>' + unis.map(u => '<option value="' + u + '">' + u + '</option>').join('');
   $('mp-seccion').innerHTML = proveedoresCatalogo().map(n => '<option value="' + n + '">' + n + '</option>').join('');
   $('mp-nombre').value = p ? p.nombre : '';
+  $('mp-nombre-prov').value = p ? (p.nombre_proveedor || '') : '';
   $('mp-unidad').value = p ? (p.unidad || '') : '';
   $('mp-area').value = p ? (p.area || 'cocina') : 'cocina';
   $('mp-seccion').value = p ? provDe(p.seccion || '') : (ADM_TAB || '');
@@ -1011,6 +1014,7 @@ $('mp-guardar').onclick = async () => {
   else if (provElegido === 'Aurrerá') seccionFinal = 'Aurrerá · ABARROTES';
   const cambios = {
     nombre: $('mp-nombre').value.trim(),
+    nombre_proveedor: $('mp-nombre-prov').value.trim() || null,
     unidad: $('mp-unidad').value.trim(),
     seccion: seccionFinal,
     area: $('mp-area').value,
