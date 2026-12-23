@@ -158,6 +158,9 @@
   table.vc .h-cerv { background: #f7941d; color: #111; font-weight: 900; border-radius: 6px; }
   table.vc .h-live { background: #1fae62; color: #fff; font-weight: 900; border-radius: 6px; }
   table.vc .sub-h { color: #a89c8c; font-size: 10.5px; font-weight: 800; }
+  table.vc thead th { position: sticky; background: #101014; z-index: 5; }
+  table.vc thead tr:first-child th { top: 0; }
+  table.vc thead tr:nth-child(2) th { top: 24px; }
   table.vc .sec-row td { background: #3a2f10; color: #ffd75e; font-weight: 900; text-align: center; letter-spacing: 2px; font-size: 11.5px; }
   table.vc .falta-c { color: #ffb25e; font-weight: 900; }
   table.vc .falta-l { color: #5eead4; font-weight: 900; }
@@ -1319,9 +1322,9 @@ function renderVC() {
     '<div class="vc-title">PEDIDO · ' + VC_TAB.toUpperCase() + '</div>' +
     '<div class="vc-legend">DEBE = lo que debe haber · HAY = lo que contaron · FALTA = lo que compras</div>' +
     '<div class="vc-legend" style="margin-top:-6px;">Toca un producto para tacharlo cuando ya lo tengas en el carrito 🛒</div>' +
-    '<table class="vc"><colgroup><col style="width:34%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"></colgroup><tr><th style="text-align:left;">PRODUCTO</th><th colspan="3" class="h-cerv">CERVECERÍA</th><th colspan="3" class="h-live">LIVE</th></tr>' +
-    '<tr><th></th><th class="sub-h">DEBE</th><th class="sub-h">HAY</th><th class="sub-h">FALTA</th><th class="sub-h">DEBE</th><th class="sub-h">HAY</th><th class="sub-h">FALTA</th></tr>' +
-    cuerpo + '</table></div>' +
+    '<table class="vc"><colgroup><col style="width:34%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"></colgroup><thead><tr><th style="text-align:left;">PRODUCTO</th><th colspan="3" class="h-cerv">CERVECERÍA</th><th colspan="3" class="h-live">LIVE</th></tr>' +
+    '<tr><th></th><th class="sub-h">DEBE</th><th class="sub-h">HAY</th><th class="sub-h">FALTA</th><th class="sub-h">DEBE</th><th class="sub-h">HAY</th><th class="sub-h">FALTA</th></tr></thead><tbody>' +
+    cuerpo + '</tbody></table></div>' +
     '<button class="btn-dl" onclick="descargarVC()">⬇️ Descargar imagen</button>';
 }
 
