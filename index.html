@@ -799,8 +799,18 @@ function renderCompras() {
   const nombres = proveedoresCatalogo();
   if (!ADM_TAB || (ADM_TAB !== '__URG' && !nombres.includes(ADM_TAB))) ADM_TAB = nombres[0] || null;
   const urgPend = ((ADM_DATA.urgentes || {})[ADM_SUC] || []).length;
+  const surtTP = surtidos(); const ultTP = ultConteoIds(); const claveTP = ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|'; const descTP = descartados(); const prodTP = {}; PRODS.forEach(p => prodTP[p.id] = p);
+  const surtPorProv = {};
+  ADM_DATA.items.forEach(i => {
+    if (!i.producto_id || !ultTP.has(i.envio_id) || !surtTP[claveTP + i.producto_id + '|' + i.envio_id] || descTP[claveTP + i.producto_id]) return;
+    const faltaTP = i.hay_texto ? 1 : (i.hay === null ? 0 : Math.max((i.debe || 0) - i.hay, 0));
+    if (faltaTP <= 0) return;
+    const pv = provDe((prodTP[i.producto_id] || {}).seccion || '');
+    surtPorProv[pv] = (surtPorProv[pv] || 0) + 1;
+  });
   $('adm-tabs').innerHTML = '<button class="ptab' + (ADM_TAB === '__URG' ? ' on' : '') + '" style="border-color:#6e1f1f; color:#ff8a8a; font-weight:900;" onclick="admTab(\'__URG\')">🚨 Urgentes' + (urgPend ? '<span class="n">' + urgPend + '</span>' : '') + '</button>' +
-    nombres.map(n => '<button class="ptab' + (n === ADM_TAB ? ' on' : '') + '" onclick="admTab(\'' + n.replace(/'/g, '') + '\')">' + n + ((provs[n] || []).length ? '<span class="n">' + provs[n].length + '</span>' : '') + '</button>').join('') +
+    nombres.map(n => { const pendN = (provs[n] || []).length; const listoN = pendN === 0 && (surtPorProv[n] || 0) > 0;
+      return '<button class="ptab' + (n === ADM_TAB ? ' on' : '') + '"' + (listoN && ADM_TAB !== n ? ' style="border-color:#2ea043; color:#5eead4; font-weight:900;"' : '') + ' onclick="admTab(\'' + n.replace(/'/g, '') + '\')">' + (listoN ? '✓ ' : '') + n + (pendN ? '<span class="n">' + pendN + '</span>' : '') + '</button>'; }).join('') +
     '<button class="ptab" onclick="abrirModalTab(true)">+ Pestaña</button>';
   document.querySelector('.btn-edit-tab').style.display = ADM_TAB === '__URG' ? 'none' : '';
   const bpi = $('btn-ped-img');
