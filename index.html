@@ -760,8 +760,19 @@ function renderUltimos() {
       '<div class="d">Enviado: ' + fecha + '</div></div>' +
       (its.length ? (pendientes ? '<span class="badge-surt">Por surtir</span>' : '<span class="badge-ok">Surtido ✓</span>') : '') + '</div>';
   }).join('');
+  const haySurt = Object.keys(surt).some(k => k.startsWith(claveBase));
   $('adm-ultimos').innerHTML = '<h3 style="margin:0 0 2px; font-size:18px;">' + ADM_SUC.toUpperCase() + '</h3>' + filas +
-    '<button class="btn-yasurti" id="btn-yasurti" onclick="marcarSurtido()">Ya lo surtí</button>';
+    '<button class="btn-yasurti" id="btn-yasurti" onclick="marcarSurtido()">Ya lo surtí</button>' +
+    (haySurt ? '<button class="btn-yasurti" style="border-color:#6e1f1f; color:#ff8a8a; margin-left:8px;" onclick="deshacerTodoSurtido()">↩ Deshacer todo lo surtido</button>' : '');
+}
+function deshacerTodoSurtido() {
+  if (!confirm('¿Quitar la marca de surtido de TODO en esta sucursal?')) return;
+  const surt = surtidos();
+  const claveBase = ymd(lunesDe(new Date())) + '|' + ADM_SUC + '|';
+  Object.keys(surt).forEach(k => { if (k.startsWith(claveBase)) delete surt[k]; });
+  try { localStorage.setItem(SURT_KEY, JSON.stringify(surt)); } catch(e) {}
+  renderCompras();
+  renderUltimos();
 }
 function ultConteoIds() {
   const porRol = {};
@@ -938,8 +949,8 @@ let SURTIR_ARMADO = false, SURTIR_TIMER = null;
 function marcarSurtido() {
   let marcados = [...document.querySelectorAll('.chk-surt:checked')].map(c => +c.value);
   const esTodo = !marcados.length;
-  if (esTodo) marcados = filasComprar().map(f => f.producto_id);
-  if (!marcados.length) { alert('No hay nada por surtir en esta sucursal.'); return; }
+  if (esTodo) marcados = filasComprar().filter(f => f.prov === ADM_TAB).map(f => f.producto_id);
+  if (!marcados.length) { alert('No hay nada por surtir en esta pestaña.'); return; }
   if (esTodo && !SURTIR_ARMADO) {
     SURTIR_ARMADO = true;
     document.querySelectorAll('.btn-yasurti').forEach(b => b.textContent = '⚠️ ¿Surtir TODO? Toca otra vez');
