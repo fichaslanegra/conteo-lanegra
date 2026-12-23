@@ -762,8 +762,7 @@ function renderUltimos() {
   }).join('');
   const haySurt = Object.keys(surt).some(k => k.startsWith(claveBase));
   $('adm-ultimos').innerHTML = '<h3 style="margin:0 0 2px; font-size:18px;">' + ADM_SUC.toUpperCase() + '</h3>' + filas +
-    '<button class="btn-yasurti" id="btn-yasurti" onclick="marcarSurtido()">Ya lo surtí</button>' +
-    (haySurt ? '<button class="btn-yasurti" style="border-color:#6e1f1f; color:#ff8a8a; margin-left:8px;" onclick="deshacerTodoSurtido()">↩ Deshacer todo lo surtido</button>' : '');
+    (haySurt ? '<button class="btn-yasurti" style="border-color:#6e1f1f; color:#ff8a8a;" onclick="deshacerTodoSurtido()">↩ Deshacer todo lo surtido</button>' : '');
 }
 function deshacerTodoSurtido() {
   if (!confirm('¿Quitar la marca de surtido de TODO en esta sucursal?')) return;
@@ -953,9 +952,9 @@ function marcarSurtido() {
   if (!marcados.length) { alert('No hay nada por surtir en esta pestaña.'); return; }
   if (esTodo && !SURTIR_ARMADO) {
     SURTIR_ARMADO = true;
-    document.querySelectorAll('.btn-yasurti').forEach(b => b.textContent = '⚠️ ¿Surtir TODO? Toca otra vez');
+    const bl = $('btn-yasurti-lista'); if (bl) bl.textContent = '⚠️ ¿Surtir toda esta tabla? Toca otra vez';
     clearTimeout(SURTIR_TIMER);
-    SURTIR_TIMER = setTimeout(() => { SURTIR_ARMADO = false; const b1 = $('btn-yasurti'); if (b1) b1.textContent = 'Ya lo surtí'; const b2 = $('btn-yasurti-lista'); if (b2) b2.textContent = '✅ YA LO SURTÍ'; }, 4000);
+    SURTIR_TIMER = setTimeout(() => { SURTIR_ARMADO = false; const b2 = $('btn-yasurti-lista'); if (b2) b2.textContent = '✅ YA LO SURTÍ'; }, 4000);
     return;
   }
   SURTIR_ARMADO = false;
